@@ -39,7 +39,26 @@ html.card-boot .shell{visibility:hidden}
 html.member-embedded #cardBoot{visibility:hidden}
 .member-return{margin:16px 0;min-height:49px;background:#123d73;border-color:#123d73;color:#fff;text-align:center;font-size:15px;text-transform:none}
 html.member-embedded .shell{margin:0 auto;box-shadow:none}
-</style><script>document.documentElement.classList.add("card-boot");if(window.parent!==window&&new URLSearchParams(location.search).get('interno')==='1')document.documentElement.classList.add('member-embedded');</script></head><body>
+</style><script>document.documentElement.classList.add("card-boot");if(window.parent!==window&&new URLSearchParams(location.search).get('interno')==='1')document.documentElement.classList.add('member-embedded');</script>
+<style id="colonial-tablet-responsive">
+/* A area ocupa a tela inteira; o cartao mantem a proporcao e o QR original. */
+@media (min-width:481px) {
+  html,body { width:100%; margin:0; padding:0; min-height:100%; background:var(--paper); }
+  .shell,html.member-embedded .shell { width:100%; max-width:none; margin:0; min-height:100vh; min-height:100dvh; border-radius:0; box-shadow:none; }
+  .top { padding-left:max(24px,env(safe-area-inset-left)); padding-right:max(24px,env(safe-area-inset-right)); }
+  .topline { max-width:1100px; margin-inline:auto; }
+  .top h1,.top p { max-width:1100px; margin-inline:auto; }
+  .inner { width:100%; max-width:511px; margin:0 auto; padding:24px 18px; }
+  .card.card-compact { max-width:439px; margin-inline:auto; }
+  .member-return { max-width:280px; margin-inline:auto; }
+}
+@media (min-width:481px) and (orientation:landscape) and (max-height:550px) {
+  .top { padding-top:calc(env(safe-area-inset-top) + 10px); padding-bottom:14px; }
+  .top h1 { margin-top:14px; font-size:25px; }
+  .inner { padding-top:14px; }
+}
+</style>
+</head><body>
 <div id="cardBoot" role="status" style="position:fixed;inset:0;display:grid;place-items:center;background:#f4f7fb;color:#163d72;font:14px Arial,sans-serif;z-index:100">Carregando…</div><div class="shell">
   <header class="top"><div class="topline"><a class="brand" href="./?inicio=1&v=20261128-6"><img src="assets/brasao-colonial.png" alt="Brasão do Colonial"><span><b>COLONIAL ESPORTE CLUBE</b><small>DESDE 1955 • PAPUCAIA</small></span></a><a class="back" href="./?inicio=1&v=20261128-6">Voltar</a></div><h1 id="memberWelcome">Área do associado.</h1><p id="memberWelcomeText">Entre para consultar sua carteirinha digital e a situação da sua associação.</p></header>
   <div class="inner"><div id="setupNotice" class="note warning" hidden>Esta etapa está pronta para conectar ao banco de dados. Nenhum CPF ou senha deve ser digitado antes da configuração.</div>

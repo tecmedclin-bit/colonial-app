@@ -193,6 +193,49 @@
     .member-view.is-open{visibility:visible;pointer-events:auto}
     .member-nav-status{position:absolute;left:16px;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));padding:10px 12px;border-radius:9px;background:#fff;color:#163d72;border:1px solid #dce5ef;font-size:12px;z-index:19;text-align:center;box-shadow:0 4px 14px #071b3915}
   </style>
+
+<style id="colonial-tablet-responsive">
+/* Layout responsivo: tablet, desktop e celular em modo horizontal. */
+@media (min-width: 481px) {
+  html,body { width:100%; min-height:100%; background:var(--paper); }
+  body { display:block; padding:0; margin:0; }
+  #app { width:100%; max-width:none; height:100vh; height:100dvh; margin:0; border:0; border-radius:0; box-shadow:none; }
+  .app-header { padding-left:max(24px,env(safe-area-inset-left)); padding-right:max(24px,env(safe-area-inset-right)); }
+  .home .hero { min-height:clamp(220px,32vw,360px); padding:120px max(26px,env(safe-area-inset-right)) 24px max(26px,env(safe-area-inset-left)); }
+  .home .hero .hero-photo { object-position:center 43%; }
+  .home .hero .eyebrow { font-size:clamp(26px,4vw,36px); }
+  .home .hero h1 { max-width:none; font-size:16px; }
+  .home .hero p { max-width:none; font-size:13px; }
+  .home-section { padding-left:clamp(24px,4vw,48px); padding-right:clamp(24px,4vw,48px); max-width:1200px; margin-inline:auto; }
+  .home .quick-grid { grid-template-columns:repeat(3,minmax(0,1fr)); width:100%; max-width:720px; gap:14px; }
+  .home .quick-card { aspect-ratio:auto; min-height:112px; padding:12px 7px; }
+  .home .quick-card svg { width:32px; height:32px; }
+  .home .quick-card strong { font-size:12px; }
+  .home .sports-list { grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); }
+  .home .sports-banner-card { max-width:100%; }
+  .home .history-card, .home .editorial-card:not(.cms-card) { max-width:840px; margin-inline:auto; }
+  .home .benefits-card { max-width:540px; }
+  .nav { padding-left:max(8px,env(safe-area-inset-left)); padding-right:max(8px,env(safe-area-inset-right)); }
+  .nav button { flex:1; min-width:0; }
+  .dialog-overlay { padding:16px; }
+  .dialog { max-height:calc(100vh - 32px); max-height:calc(100dvh - 32px); }
+}
+@media (min-width: 600px) {
+  .home .quick-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .home .quick-card { min-height:122px; }
+}
+@media (min-width: 900px) {
+  .home .quick-grid { grid-template-columns:repeat(5,minmax(0,1fr)); max-width:960px; }
+  .home .quick-card { min-height:130px; }
+}
+@media (min-width: 481px) and (orientation:landscape) and (max-height:550px) {
+  .home .hero { min-height:190px; padding-top:78px; }
+  .home .quick-card { min-height:94px; }
+  .app-header { padding-top:calc(env(safe-area-inset-top) + 8px); padding-bottom:8px; }
+  .nav { min-height:calc(52px + env(safe-area-inset-bottom)); padding-top:5px; padding-bottom:calc(5px + env(safe-area-inset-bottom)); }
+  .home { padding-bottom:calc(68px + env(safe-area-inset-bottom)); }
+}
+</style>
 </head>
 <body>
 <div id="app">
