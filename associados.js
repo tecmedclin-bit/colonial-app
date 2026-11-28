@@ -401,7 +401,13 @@ ctx.filter = 'none';
           catch (_) { limparFotoLocal(); }
         }
         await carregarFoto(person,user.id,caminhoExibido,warm?.photo);
-      })().catch(()=>{if(activeMember===person)document.getElementById('fallbackPhoto').textContent='FOTO INDISPONÍVEL';});
+      })().catch(()=>{if(activeMember===person)document.getElementById('fallbackPhoto').textContent='FOTO INDISPONÍVEL';}).finally(()=>{
+        if(activeMember===person&&verifiedMemberUid===user.id){
+          notifyParent('colonial:member-photo-settled',{uid:user.id});
+        }
+      });
+    }else{
+      notifyParent('colonial:member-photo-settled',{uid:user.id});
     }
   }
 
@@ -409,7 +415,10 @@ ctx.filter = 'none';
     const imagem = new Image();
     imagem.src = url;
     await imagem.decode();
-    if (activeMember === person) mostrarFoto(url);
+    if (activeMember === person) {
+      mostrarFoto(url);
+      await document.getElementById('memberPhoto').decode();
+    }
   }
 
   async function carregarFoto(person, uid, caminho, prefetched=null) {

@@ -265,7 +265,7 @@
     <section class="home-section" id="atalhos"><div class="section-top"><h2>Explore o Colonial</h2><span>Seu clube no celular</span></div>
       <div class="quick-grid">
         <button class="quick-card feature" type="button" id="joinCard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="9" cy="8" r="3"/><path d="M3 21v-2a6 6 0 0 1 12 0v2m4-15v6m-3-3h6"/></svg><strong>Torne-se associado</strong><small>Saiba como fazer parte do clube</small></button>
-        <a class="quick-card" id="memberCardLink" href="associados.html?v=20261128-8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5 17c.5-2 5.5-2 6 0m3-7h5m-5 4h5"/></svg><strong>Carteirinha digital</strong><small>Sua identificação de associado</small></a>
+        <a class="quick-card" id="memberCardLink" href="associados.html?v=20261128-9"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="2" y="4" width="20" height="16" rx="2"/><circle cx="8" cy="11" r="2"/><path d="M5 17c.5-2 5.5-2 6 0m3-7h5m-5 4h5"/></svg><strong>Carteirinha digital</strong><small>Sua identificação de associado</small></a>
         <button class="quick-card" id="bookingsCard" type="button" data-demo="Reserva de espaços"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 11h18m-13 5 2.5 2.5L16 14"/></svg><strong>Reservas</strong><small>Campo, piscina e ginásio — em desenvolvimento</small></button>
         <button class="quick-card" type="button" id="projectsCard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><circle cx="12" cy="12" r="9"/><path d="M3 12h18m-9-9c-5 5-5 13 0 18m0-18c5 5 5 13 0 18"/></svg><strong>Projetos sociais</strong><small>Conheça as iniciativas do clube</small></button>
         <button class="quick-card" type="button" data-screen-target="benefits" id="benefitsMenu" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h8l10 10-7 7L3 10z M7 8h.01"/></svg><strong>Clube de vantagens</strong><small>Descontos exclusivos</small></button>
@@ -414,11 +414,11 @@
  document.getElementById('replayHome').addEventListener('click',replay);
  const overlay=document.getElementById('dialogOverlay');const title=document.getElementById('dialogTitle');const text=document.getElementById('dialogText');const links=document.getElementById('dialogLinks');
  function openPanel(name,message,items=[]){resetPasswordPanel();document.getElementById('logoutHome').hidden=true;document.getElementById('changePasswordHome').hidden=true;title.textContent=name;text.textContent=message;links.replaceChildren();for(const item of items){const a=document.createElement('a');a.textContent=item.label;a.href=item.href;if(item.external){a.target='_blank';a.rel='noopener noreferrer';}links.append(a);}links.hidden=!items.length;overlay.classList.add('open');document.getElementById('closeDialog').focus();}
- function dialog(name){openPanel(name,'O módulo de reservas está em preparação. Nenhuma reserva será realizada nesta etapa.',[{label:'Acessar área do associado',href:'associados.html?v=20261128-8'}]);}
- function joinPanel(){openPanel('Torne-se associado','Quer fazer parte do Colonial? Entre em contato com o clube para conhecer as condições de associação e solicitar seu cadastro.',[{label:'Falar com o clube pelo WhatsApp',href:'https://wa.me/5521986361883?text=Ol%C3%A1%2C%20quero%20saber%20como%20me%20tornar%20associado%20do%20Colonial%20Esporte%20Clube.',external:true},{label:'Já sou associado — entrar',href:'associados.html?v=20261128-8'}]);}
+ function dialog(name){openPanel(name,'O módulo de reservas está em preparação. Nenhuma reserva será realizada nesta etapa.',[{label:'Acessar área do associado',href:'associados.html?v=20261128-9'}]);}
+ function joinPanel(){openPanel('Torne-se associado','Quer fazer parte do Colonial? Entre em contato com o clube para conhecer as condições de associação e solicitar seu cadastro.',[{label:'Falar com o clube pelo WhatsApp',href:'https://wa.me/5521986361883?text=Ol%C3%A1%2C%20quero%20saber%20como%20me%20tornar%20associado%20do%20Colonial%20Esporte%20Clube.',external:true},{label:'Já sou associado — entrar',href:'associados.html?v=20261128-9'}]);}
  function projectsPanel(){openPanel('Projetos sociais','Conheça as iniciativas de esporte e convivência do Colonial Esporte Clube em Papucaia.',[{label:'Conhecer projetos no site oficial',href:'https://colonialesporteclube.com.br/',external:true}]);}
  function menuPanel(){
-   const items=[tipoAcesso==='associado'?{label:'Área do associado / Carteirinha',href:'associados.html?v=20261128-8'}:{label:'Torne-se associado',href:'torne-se-associado.html'},{label:'Nossa história',href:'#nossa-historia'},{label:'Acesso administrativo',href:'administracao.html'},{label:'Site oficial do clube',href:'https://colonialesporteclube.com.br/',external:true}];
+   const items=[tipoAcesso==='associado'?{label:'Área do associado / Carteirinha',href:'associados.html?v=20261128-9'}:{label:'Torne-se associado',href:'torne-se-associado.html'},{label:'Nossa história',href:'#nossa-historia'},{label:'Acesso administrativo',href:'administracao.html'},{label:'Site oficial do clube',href:'https://colonialesporteclube.com.br/',external:true}];
    openPanel('Menu do aplicativo','Escolha o acesso desejado.',items);
     const historyLink=links.querySelector('a[href="#nossa-historia"]');
     if(historyLink)historyLink.addEventListener('click',event=>{
@@ -495,6 +495,24 @@
  // Exibir após validação cadastral; a foto carrega em segundo plano.
  let memberFrame=null, memberFrameUid=null, memberReady=false, memberOpen=false, memberRequested=false, memberTimer=null, memberReadyAt=0;
  let membroAtivo=false;
+ // O WebView pode concluir a foto depois do menu. Na primeira entrada nativa,
+ // espere o sinal real da foto, com limite; não bloqueie outros perfis ou retornos.
+ let memberPhotoSettled=false, memberEntryWake=null;
+ const nativeMemberEntry=()=>{
+   try{return window.Capacitor?.isNativePlatform?.()===true || ['android','ios'].includes(window.Capacitor?.getPlatform?.());}
+   catch(_){return false;}
+ };
+ function settleMemberEntry(force=false){
+   if(memberEntryWake&&(force||(memberReady&&memberPhotoSettled)))memberEntryWake();
+ }
+ function waitMemberEntry(){
+   if(!memberFrame||(memberReady&&memberPhotoSettled))return Promise.resolve();
+   return new Promise(resolve=>{
+     let timer;
+     const done=()=>{clearTimeout(timer);if(memberEntryWake===done)memberEntryWake=null;resolve();};
+     memberEntryWake=done;timer=setTimeout(done,7000);
+   });
+ }
  // A consulta de acesso já validou a identidade e o cadastro no servidor.
  // Reutiliza esse resultado apenas na primeira abertura interna, por conta e iframe.
  let memberProfileSnapshot=null, memberWarmup=null;
@@ -533,6 +551,7 @@
  }
  function discardMember(){
    closeMember(false);clearTimeout(memberTimer);memberTimer=null;
+   settleMemberEntry(true);memberPhotoSettled=false;
    if(memberWarmup){memberWarmup.controller.abort();clearTimeout(memberWarmup.timeout);memberWarmup=null;}
    if(memberFrame)memberFrame.remove();
    memberFrame=null;memberFrameUid=null;memberReady=false;memberReadyAt=0;
@@ -551,7 +570,7 @@
      const photo=prefetchMemberPhoto(person.foto_pendente||person.caminho_foto,controller.signal).finally(()=>clearTimeout(timeout));
      memberWarmup={uid,person,photo,controller,timeout,used:false};
    }
-   frame.src='associados.html?v=20261128-8&interno=1';
+   frame.src='associados.html?v=20261128-9&interno=1';
    document.getElementById('app').append(frame);
    memberTimer=setTimeout(()=>{
      if(memberFrame!==frame||memberReady)return;
@@ -579,7 +598,10 @@
    const msg=event.data;
    if(msg?.type==='colonial:member-ready'&&msg.uid===membroAutorizado&&msg.uid===memberFrameUid&&membroAtivo){
      clearTimeout(memberTimer);memberTimer=null;memberReady=true;memberReadyAt=Date.now();
+     settleMemberEntry();
      if(memberRequested)showMemberView();
+   }else if(msg?.type==='colonial:member-photo-settled'&&msg.uid===membroAutorizado&&msg.uid===memberFrameUid&&membroAtivo){
+     memberPhotoSettled=true;settleMemberEntry();
    }else if(msg?.type==='colonial:member-back'){
      closeMember();document.getElementById('memberCardLink').focus({preventScroll:true});
    }else if(msg?.type==='colonial:member-error'){
@@ -755,7 +777,16 @@
        if(memberReady&&!memberOpen&&!memberRequested&&Date.now()-memberReadyAt>300000)discardMember();
        prepareMember(user.id);
      }
-     if(home.hidden)enterHome();
+     if(home.hidden){
+       if(membroAtivo&&nativeMemberEntry()&&(person.foto_pendente||person.caminho_foto)){
+         const label=boot.querySelector('span');
+         if(label)label.textContent='Preparando seu acesso…';
+         await waitMemberEntry();
+         if(label)label.textContent='Carregando…';
+         if(id!==verificacao||membroAutorizado!==user.id)return;
+       }
+       enterHome();
+     }
      cmsLoad(sb,user.id,tipo==='associado'&&perfil.situacao==='ativo');
    }catch(e){if(id===verificacao)fecharHome(e.message||'Não foi possível validar o acesso.');}
    finally{verificando=false;}
@@ -827,7 +858,7 @@
  }else{
    boot.hidden=true;intro.hidden=false;const autoplay=video.play();if(autoplay&&typeof autoplay.catch==='function')autoplay.catch(()=>startOverlay.classList.add('visible'));
  }
- document.getElementById('navStart').addEventListener('click',()=>showScreen('menu'));document.getElementById('navAssoc').addEventListener('click',()=>{if(membroAtivo)openMemberView();else location.assign(tipoAcesso==='associado'?'associados.html?v=20261128-8':'torne-se-associado.html');});document.getElementById('navBookings').addEventListener('click',()=>dialog('Reserva de espaços'));document.getElementById('navMore').addEventListener('click',menuPanel);
+ document.getElementById('navStart').addEventListener('click',()=>showScreen('menu'));document.getElementById('navAssoc').addEventListener('click',()=>{if(membroAtivo)openMemberView();else location.assign(tipoAcesso==='associado'?'associados.html?v=20261128-9':'torne-se-associado.html');});document.getElementById('navBookings').addEventListener('click',()=>dialog('Reserva de espaços'));document.getElementById('navMore').addEventListener('click',menuPanel);
 })();
 </script>
 </body>
