@@ -353,13 +353,24 @@ ctx.filter = 'none';
     finally{event.target.value='';selfie.disabled=false;gallery.disabled=false;}
   }
   selfieInput.addEventListener('change',enviarFoto);galleryInput.addEventListener('change',enviarFoto);
-  async function showMember(){
+  async function showMember(initialSession=null){
     verifiedMemberUid=null;
-    const {data:userData,error:userError}=await sb.auth.getUser();const user=userData?.user;
-    if(userError||!user){activeMember=null;limparFotoLocal();loginPanel.hidden=false;memberPanel.hidden=true;return;}
-    const {data:person,error}=await sb.from('associados')
-      .select('nome,matricula,situacao,caminho_foto,foto_pendente,foto_troca_autorizada,token_validacao')
-      .eq('usuario_auth_id',user.id).maybeSingle();
+    let warm=null;
+    if(embedded&&initialSession?.user?.id){
+      try{warm=window.parent.colonialConsumeMemberWarmup?.(window,initialSession.user.id)||null;}catch(_){}
+    }
+    let user,person,error;
+    if(warm&&warm.person?.situacao==='ativo'){
+      // O pai validou a sessão no servidor e restringe o resultado a este iframe e UID.
+      user=initialSession.user;person={...warm.person};
+    }else{
+      warm=null;
+      const {data:userData,error:userError}=await sb.auth.getUser();user=userData?.user;
+      if(userError||!user){activeMember=null;limparFotoLocal();loginPanel.hidden=false;memberPanel.hidden=true;return;}
+      ({data:person,error}=await sb.from('associados')
+        .select('nome,matricula,situacao,caminho_foto,foto_pendente,foto_troca_autorizada,token_validacao')
+        .eq('usuario_auth_id',user.id).maybeSingle());
+    }
     if(error){loginPanel.hidden=true;memberPanel.hidden=false;card.hidden=true;notice.hidden=false;notice.textContent='Não foi possível carregar seu cadastro. Volte ao menu e tente novamente.';return;}
     activeMember=person;card.hidden=true;loginPanel.hidden=true;memberPanel.hidden=false;
     atualizarEnvioFoto(person);
@@ -389,7 +400,7 @@ ctx.filter = 'none';
           try { await exibirFotoPronta(localPhotoPreview,person); return; }
           catch (_) { limparFotoLocal(); }
         }
-        await carregarFoto(person,user.id,caminhoExibido);
+        await carregarFoto(person,user.id,caminhoExibido,warm?.photo);
       })().catch(()=>{if(activeMember===person)document.getElementById('fallbackPhoto').textContent='FOTO INDISPONÍVEL';});
     }
   }
@@ -401,7 +412,7 @@ ctx.filter = 'none';
     if (activeMember === person) mostrarFoto(url);
   }
 
-  async function carregarFoto(person, uid, caminho) {
+  async function carregarFoto(person, uid, caminho, prefetched=null) {
     const atual = () => activeMember === person &&
       (person.foto_pendente || person.caminho_foto) === caminho;
     const pronta = caminho.endsWith('-fundo-branco.jpg');
@@ -410,13 +421,17 @@ ctx.filter = 'none';
     const modelo = pronta ? null : iniciarModeloFoto();
     let modeloEntregue = false;
     try {
-      let timeoutFoto;
-      const {data,error}=await Promise.race([sb.storage.from('fotos-associados').createSignedUrl(caminho,120),new Promise((_,reject)=>{timeoutFoto=setTimeout(()=>reject(new Error('Tempo de consulta da foto excedido')),12000);})]).finally(()=>clearTimeout(timeoutFoto));
-      if (error || !data?.signedUrl) throw new Error('Foto indisponível');
+      let imagem = prefetched ? await prefetched : null;
       if (!atual()) return;
-      const resposta = await fetch(data.signedUrl,{signal:AbortSignal.timeout(12000)});
-      if (!resposta.ok) throw new Error('Foto indisponível');
-      const imagem = await resposta.blob();
+      if (!imagem) {
+        let timeoutFoto;
+        const {data,error}=await Promise.race([sb.storage.from('fotos-associados').createSignedUrl(caminho,120),new Promise((_,reject)=>{timeoutFoto=setTimeout(()=>reject(new Error('Tempo de consulta da foto excedido')),12000);})]).finally(()=>clearTimeout(timeoutFoto));
+        if (error || !data?.signedUrl) throw new Error('Foto indisponível');
+        if (!atual()) return;
+        const resposta = await fetch(data.signedUrl,{signal:AbortSignal.timeout(12000)});
+        if (!resposta.ok) throw new Error('Foto indisponível');
+        imagem = await resposta.blob();
+      }
       if (!atual()) return;
       // Novos arquivos identificados já foram tratados antes do envio.
       let tratada = imagem;
@@ -640,7 +655,7 @@ ctx.filter = 'none';
       const {data:{session}}=await sb.auth.getSession();
 
       if(session) {
-        await showMember();
+        await showMember(session);
       } else if(!embedded && bioDisponivel && bioPreferida()) {
         await entrarBio();
       } else {
