@@ -406,6 +406,7 @@
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="js/client.js"></script>
+<script src="push-colonial.js"></script>
 <script>
 (()=>{
  const video=document.getElementById('openingVideo'); const intro=document.getElementById('intro'); const reveal=document.getElementById('reveal'); const flash=document.getElementById('flash'); const home=document.getElementById('home'); const bottomNav=document.getElementById('bottomNav'); const controls=document.getElementById('videoControls'); const startOverlay=document.getElementById('startOverlay'); const soundBtn=document.getElementById('soundBtn'); let showing=false;
@@ -526,7 +527,7 @@
  });
  document.getElementById('logoutHome').addEventListener('click',async()=>{
    const btn=document.getElementById('logoutHome');btn.disabled=true;
-   try{const {error}=await window.colonial.client.auth.signOut();if(error)throw error;location.replace('./');}
+   try{try{window.colonialPush?.stop();}catch(_){}const {error}=await window.colonial.client.auth.signOut();if(error)throw error;location.replace('./');}
    catch(_){text.textContent='Não foi possível encerrar a sessão. Tente novamente.';}
    finally{btn.disabled=false;}
  });
@@ -742,6 +743,7 @@
  }
 
  function fecharHome(mensagem=''){
+   try{window.colonialPush?.stop();}catch(_){}
    membroAtivo=false;memberProfileSnapshot=null;discardMember();
    cmsClear();
    home.hidden=true;bottomNav.hidden=true;boot.hidden=true;intro.hidden=false;
@@ -784,6 +786,7 @@
      if(!loginHost.hidden){try{const url=new URL(location.href);url.searchParams.set('inicio','1');history.replaceState({...history.state,colonialMember:false},'',url);}catch(_){}}
      hideInlineLogin(false);
      cmsLoad(sb,user.id,tipo==='associado'&&perfil.situacao==='ativo');
+      try{window.colonialPush?.start(sb,user.id);}catch(_){}
  }
  async function verificarAcesso(){
    if(verificando)return;
