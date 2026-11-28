@@ -16,6 +16,61 @@
   let localPhotoPreview = null;
   let localPhotoPath = null;
   let localPhotoUser = null;
+  // APK: guarda somente o retrato final, por conta e caminho validado.
+  // Nunca grava senha, token, URL assinada ou dados cadastrais neste cache.
+  const CACHE_FOTO_TTL = 24 * 60 * 60 * 1000;
+  function cacheFotoNativo() {
+    try {
+      if(!embedded || !window.indexedDB)return false;
+      return [window.Capacitor,window.parent.Capacitor].some(cap=>cap?.isNativePlatform?.() === true || ['android','ios'].includes(cap?.getPlatform?.()));
+    } catch (_) { return false; }
+  }
+  function abrirCacheFoto() {
+    return new Promise((resolve,reject)=>{
+      const req=indexedDB.open('colonial-retrato-local-v1',1);
+      req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('retrato'))req.result.createObjectStore('retrato');};
+      req.onsuccess=()=>resolve(req.result);
+      req.onerror=()=>reject(req.error);
+      req.onblocked=()=>reject(Error('Cache ocupado'));
+    });
+  }
+  async function lerCacheFoto(uid,caminho) {
+    if(!cacheFotoNativo())return null;
+    let db;
+    try {
+      db=await abrirCacheFoto();
+      return await new Promise((resolve,reject)=>{
+        const tx=db.transaction('retrato','readwrite'), store=tx.objectStore('retrato');
+        const req=store.get('atual');
+        let hit=null;
+        req.onsuccess=()=>{
+          const r=req.result;
+          if(r && r.uid===uid && r.caminho===caminho && r.validade>Date.now() && r.blob instanceof Blob && r.blob.type==='image/jpeg' && r.blob.size>0 && r.blob.size<=5*1024*1024)hit=r.blob;
+          else if(r)store.delete('atual');
+        };
+        tx.oncomplete=()=>resolve(hit);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+      });
+    } catch (_) { return null; } finally {db?.close();}
+  }
+  async function guardarCacheFoto(uid,caminho,blob,atual) {
+    if(!cacheFotoNativo()||!atual()||!(blob instanceof Blob)||blob.type!=='image/jpeg'||!blob.size||blob.size>5*1024*1024)return;
+    let db;
+    try {
+      db=await abrirCacheFoto();
+      if(!atual())return;
+      await new Promise((resolve,reject)=>{
+        const tx=db.transaction('retrato','readwrite');
+        tx.objectStore('retrato').put({uid,caminho,blob,validade:Date.now()+CACHE_FOTO_TTL},'atual');
+        tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+      });
+    }catch(_){}finally{db?.close();}
+  }
+  async function fotoCacheRapido(uid,caminho) {
+    // Um cache lento ou indisponível nunca atrasa a entrada do menu.
+    let timer;
+    try{return await Promise.race([lerCacheFoto(uid,caminho),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),160);})]);}
+    finally{clearTimeout(timer);}
+  }
   function limparFotoLocal() {
     if (localPhotoPreview) URL.revokeObjectURL(localPhotoPreview);
     localPhotoPreview = null; localPhotoPath = null; localPhotoUser = null;
@@ -394,6 +449,26 @@ ctx.filter = 'none';
     if (localPhotoUser !== user.id || localPhotoPath !== caminhoExibido) limparFotoLocal();
     if(caminhoExibido){
       document.getElementById('fallbackPhoto').textContent='CARREGANDO FOTO';
+      // No APK, tenta reutilizar o retrato tratado antes de revelar a carteirinha.
+      // A consulta é local, limitada a 160 ms; não aguarda rede nem modelo.
+      if(!localPhotoPreview && cacheFotoNativo()){
+        const cached=await fotoCacheRapido(user.id,caminhoExibido);
+        if(activeMember===person && verifiedMemberUid===user.id && cached){
+          localPhotoPreview=URL.createObjectURL(cached);
+          localPhotoPath=caminhoExibido;localPhotoUser=user.id;
+          try {
+            // O retrato armazenado já é um JPEG final. Limita também a decodificação.
+            let timer;
+            try {await Promise.race([exibirFotoPronta(localPhotoPreview,person),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Decodificação pendente')),160);})]);}
+            finally{clearTimeout(timer);}
+            notifyParent('colonial:member-photo-settled',{uid:user.id});
+            return;
+          }catch(_){
+            limparFotoLocal();
+            if(activeMember===person){document.getElementById('memberPhoto').hidden=true;document.getElementById('fallbackPhoto').hidden=false;}
+          }
+        }
+      }
       // Foto não bloqueia o QR, a carteirinha ou a navegação.
       void (async()=>{
         if(localPhotoPreview){
@@ -415,7 +490,7 @@ ctx.filter = 'none';
     const imagem = new Image();
     imagem.src = url;
     await imagem.decode();
-    if (activeMember === person) {
+    if (activeMember === person && localPhotoPreview === url) {
       mostrarFoto(url);
       await document.getElementById('memberPhoto').decode();
     }
@@ -453,6 +528,8 @@ ctx.filter = 'none';
       localPhotoPreview = URL.createObjectURL(tratada);
       localPhotoPath = caminho; localPhotoUser = uid;
       await exibirFotoPronta(localPhotoPreview, person);
+      // Somente após exibição bem-sucedida, guarda o JPEG final para o próximo login.
+      void guardarCacheFoto(uid,caminho,tratada,atual);
     } catch (erro) {
       console.warn('Não foi possível preparar a fotografia:', erro);
       if (atual()) document.getElementById('fallbackPhoto').textContent = 'FOTO INDISPONÍVEL';
