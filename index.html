@@ -538,24 +538,6 @@
  // Exibir após validação cadastral; a foto carrega em segundo plano.
  let memberFrame=null, memberFrameUid=null, memberReady=false, memberOpen=false, memberRequested=false, memberTimer=null, memberReadyAt=0;
  let membroAtivo=false;
- // O WebView pode concluir a foto depois do menu. Na primeira entrada nativa,
- // espere o sinal real da foto, com limite; não bloqueie outros perfis ou retornos.
- let memberPhotoSettled=false, memberEntryWake=null;
- const nativeMemberEntry=()=>{
-   try{return window.Capacitor?.isNativePlatform?.()===true || ['android','ios'].includes(window.Capacitor?.getPlatform?.());}
-   catch(_){return false;}
- };
- function settleMemberEntry(force=false){
-   if(memberEntryWake&&(force||(memberReady&&memberPhotoSettled)))memberEntryWake();
- }
- function waitMemberEntry(){
-   if(!memberFrame||(memberReady&&memberPhotoSettled))return Promise.resolve();
-   return new Promise(resolve=>{
-     let timer;
-     const done=()=>{clearTimeout(timer);if(memberEntryWake===done)memberEntryWake=null;resolve();};
-     memberEntryWake=done;timer=setTimeout(done,7000);
-   });
- }
  // A consulta de acesso já validou a identidade e o cadastro no servidor.
  // Reutiliza esse resultado apenas na primeira abertura interna, por conta e iframe.
  let memberProfileSnapshot=null, memberWarmup=null;
@@ -594,7 +576,6 @@
  }
  function discardMember(){
    closeMember(false);clearTimeout(memberTimer);memberTimer=null;
-   settleMemberEntry(true);memberPhotoSettled=false;
    if(memberWarmup){memberWarmup.controller.abort();clearTimeout(memberWarmup.timeout);memberWarmup=null;}
    if(memberFrame)memberFrame.remove();
    memberFrame=null;memberFrameUid=null;memberReady=false;memberReadyAt=0;
@@ -641,10 +622,7 @@
    const msg=event.data;
    if(msg?.type==='colonial:member-ready'&&msg.uid===membroAutorizado&&msg.uid===memberFrameUid&&membroAtivo){
      clearTimeout(memberTimer);memberTimer=null;memberReady=true;memberReadyAt=Date.now();
-     settleMemberEntry();
      if(memberRequested)showMemberView();
-   }else if(msg?.type==='colonial:member-photo-settled'&&msg.uid===membroAutorizado&&msg.uid===memberFrameUid&&membroAtivo){
-     memberPhotoSettled=true;settleMemberEntry();
    }else if(msg?.type==='colonial:member-back'){
      closeMember();document.getElementById('memberCardLink').focus({preventScroll:true});
    }else if(msg?.type==='colonial:member-error'){
@@ -820,16 +798,9 @@
        if(memberReady&&!memberOpen&&!memberRequested&&Date.now()-memberReadyAt>300000)discardMember();
        prepareMember(user.id);
      }
-     if(home.hidden){
-       if(membroAtivo&&nativeMemberEntry()&&(person.foto_pendente||person.caminho_foto)){
-         const label=boot.querySelector('span');
-         if(label)label.textContent='Preparando seu acesso…';
-         await waitMemberEntry();
-         if(label)label.textContent='Carregando…';
-         if(id!==verificacao||membroAutorizado!==user.id)return;
-       }
-       enterHome();
-     }
+     // A foto e a carteirinha continuam em preparação assíncrona;
+     // o acesso validado nunca depende do download ou processamento da foto.
+     if(home.hidden)enterHome();
      cmsLoad(sb,user.id,tipo==='associado'&&perfil.situacao==='ativo');
    }catch(e){if(id===verificacao)fecharHome(e.message||'Não foi possível validar o acesso.');}
    finally{verificando=false;}
