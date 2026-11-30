@@ -29,6 +29,13 @@ button:disabled{opacity:.55;cursor:wait}
 #login .password-toggle{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;min-height:44px;height:44px;padding:0;border:0;border-radius:7px;background:transparent;color:#24384e;line-height:0}
 #login .password-toggle svg{width:20px;height:20px;pointer-events:none}
 #login .password-toggle:focus-visible{outline:2px solid #477ab5;outline-offset:-5px}
+/* Visualização de senha no cadastro de usuário comum. */
+#cadastro .password-field{position:relative;margin-bottom:17px}
+#cadastro .password-field input{display:block;padding-right:48px;margin:0}
+#cadastro .password-toggle{position:absolute;right:2px;top:50%;transform:translateY(-50%);display:grid;place-items:center;width:44px;min-height:44px;height:44px;padding:0;border:0;border-radius:7px;background:transparent;color:#24384e;line-height:0}
+#cadastro .password-toggle svg{width:20px;height:20px;pointer-events:none}
+#cadastro .password-toggle:focus-visible{outline:2px solid #477ab5;outline-offset:-5px}
+
 #login #entrar{display:block;width:66%;max-width:172px;min-height:44px;margin:0 auto;padding:7px 12px;font-size:12px;border:4px solid transparent;background-clip:padding-box;border-radius:11px}
 #login .link{margin-top:12px;font-size:12px}
 </style>
@@ -46,9 +53,21 @@ button:disabled{opacity:.55;cursor:wait}
 <label for="email">E-mail</label>
 <input id="email" type="email" autocomplete="email" maxlength="254" required>
 <label for="senha">Crie sua senha</label>
+<div class="password-field">
 <input id="senha" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo de 8 caracteres" required>
+<button id="toggleCadastroSenha" class="password-toggle" type="button" aria-label="Mostrar senha" aria-controls="senha" aria-pressed="false" title="Mostrar senha">
+<svg id="CadastroSenhaEye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+<svg id="CadastroSenhaEyeOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6 Q12 0.8 19 6 M2.5 11 Q12 23 21.5 11 M5.8 14.5 L3.2 17.5 M9.1 16.8 L7.7 20 M12 17.4 V21 M14.9 16.8 L16.3 20 M18.2 14.5 L20.8 17.5"/></svg>
+</button>
+</div>
 <label for="confirmar">Confirme sua senha</label>
+<div class="password-field">
 <input id="confirmar" type="password" autocomplete="new-password" required>
+<button id="toggleCadastroConfirmar" class="password-toggle" type="button" aria-label="Mostrar senha" aria-controls="confirmar" aria-pressed="false" title="Mostrar senha">
+<svg id="CadastroConfirmarEye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+<svg id="CadastroConfirmarEyeOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6 Q12 0.8 19 6 M2.5 11 Q12 23 21.5 11 M5.8 14.5 L3.2 17.5 M9.1 16.8 L7.7 20 M12 17.4 V21 M14.9 16.8 L16.3 20 M18.2 14.5 L20.8 17.5"/></svg>
+</button>
+</div>
 <button id="cadastrar" type="submit">CRIAR MINHA CONTA</button>
 <a class="link" href="#" id="abrirLogin">Já possui uma conta? Entrar</a>
 </form>
@@ -95,6 +114,27 @@ olhoLogin.addEventListener('click',()=>senhaLoginVisivel(campoSenhaLogin.type===
 $('login').addEventListener('reset',()=>senhaLoginVisivel(false));
 new MutationObserver(()=>{if($('login').hidden)senhaLoginVisivel(false);}).observe($('login'),{attributes:true,attributeFilter:['hidden']});
 window.addEventListener('pagehide',()=>senhaLoginVisivel(false));
+
+// Mostrar/ocultar os dois campos de senha do cadastro, de forma independente.
+const cadastroSenhaToggles=[['senha','CadastroSenha'],['confirmar','CadastroConfirmar']];
+function senhaCadastroVisivel(campo,sufixo,visivel){
+    const input=$(campo),botao=$('toggle'+sufixo);
+    input.type=visivel?'text':'password';
+    $(sufixo+'Eye').toggleAttribute('hidden',!visivel);
+    $(sufixo+'EyeOff').toggleAttribute('hidden',visivel);
+    botao.setAttribute('aria-pressed',String(visivel));
+    botao.setAttribute('aria-label',visivel?'Ocultar senha':'Mostrar senha');
+    botao.title=visivel?'Ocultar senha':'Mostrar senha';
+}
+function ocultarSenhasCadastro(){for(const [campo,sufixo] of cadastroSenhaToggles)senhaCadastroVisivel(campo,sufixo,false);}
+for(const [campo,sufixo] of cadastroSenhaToggles){
+    $('toggle'+sufixo).addEventListener('click',()=>senhaCadastroVisivel(campo,sufixo,$(campo).type==='password'));
+}
+$('cadastro').addEventListener('reset',ocultarSenhasCadastro);
+new MutationObserver(()=>{if($('cadastro').hidden)ocultarSenhasCadastro();}).observe($('cadastro'),{attributes:true,attributeFilter:['hidden']});
+window.addEventListener('pagehide',ocultarSenhasCadastro);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ocultarSenhasCadastro();});
+
 
 function mensagem(texto,tipo=''){$('status').textContent=texto;$('status').className=tipo;}
 function mostrarCadastro(){$('titulo').textContent='Crie sua conta';$('subtitulo').textContent='Faça parte da comunidade Colonial.';$('cadastro').hidden=false;$('login').hidden=true;$('sair').hidden=true;}
@@ -145,6 +185,7 @@ async function finalizarCadastro(){
     location.replace('./?inicio=1');
 }
 $('cadastro').addEventListener('submit',async event=>{
+    ocultarSenhasCadastro();
     event.preventDefault();if(!sb||ocupado)return;
     const nome=$('nome').value.trim(),telefone=digits($('telefone').value),email=$('email').value.trim(),senha=$('senha').value;
     if(nome.length<3||nome.length>120)return mensagem('Informe seu nome completo.','error');
