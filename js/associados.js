@@ -11,12 +11,6 @@
   const galleryInput = document.getElementById('galleryInput');
   let activeMember = null;
   let localPhotoPreview = null;
-  let localPhotoPath = null;
-  let localPhotoUser = null;
-  function limparFotoLocal() {
-    if (localPhotoPreview) URL.revokeObjectURL(localPhotoPreview);
-    localPhotoPreview = null; localPhotoPath = null; localPhotoUser = null;
-  }
   function mostrarFoto(url) {
     const photo = document.getElementById('memberPhoto');
     const empty = document.getElementById('fallbackPhoto');
@@ -321,16 +315,15 @@ ctx.filter = 'none';
       const {data,error:authError}=await sb.auth.getUser();
       const uid=data?.user?.id;if(authError||!uid)throw new Error('Entre novamente na sua conta para enviar a foto.');
       const blob=await prepararFoto(file);
-      const path=uid+'/pendente/'+crypto.randomUUID()+'-fundo-branco.jpg';
+      const path=uid+'/pendente/'+crypto.randomUUID()+'.jpg';
       const {error:uploadError}=await sb.storage.from('fotos-associados').upload(path,blob,{contentType:'image/jpeg',upsert:false});
       if(uploadError)throw new Error('Não foi possível armazenar a foto. Verifique a conexão e as permissões.');
       const {error:rpcError}=await sb.rpc('solicitar_foto_associado',{p_caminho:path});
       if(rpcError)throw new Error('Foto enviada, mas não encaminhada à aprovação. Procure a administração.');
       activeMember.foto_pendente=path;
       activeMember.foto_troca_autorizada=false;
-      limparFotoLocal();
+      if (localPhotoPreview) URL.revokeObjectURL(localPhotoPreview);
       localPhotoPreview = URL.createObjectURL(blob);
-      localPhotoPath = path; localPhotoUser = uid;
       mostrarFoto(localPhotoPreview);
       atualizarEnvioFoto(activeMember);
       app.status('photoStatus','Fotografia enviada! Aguarde a aprovação da administração.');
@@ -340,71 +333,65 @@ ctx.filter = 'none';
   selfieInput.addEventListener('change',enviarFoto);galleryInput.addEventListener('change',enviarFoto);
   async function showMember(){
     const {data:userData,error:userError}=await sb.auth.getUser();const user=userData?.user;
-    if(userError||!user){activeMember=null;limparFotoLocal();loginPanel.hidden=false;memberPanel.hidden=true;return;}
+    if(userError||!user){loginPanel.hidden=false;memberPanel.hidden=true;return;}
     const {data:person,error}=await sb.from('associados')
       .select('nome,matricula,situacao,caminho_foto,foto_pendente,foto_troca_autorizada,token_validacao')
       .eq('usuario_auth_id',user.id).maybeSingle();
-    if(error){loginPanel.hidden=true;memberPanel.hidden=false;card.hidden=true;notice.hidden=false;notice.textContent='Não foi possível carregar seu cadastro. Volte ao menu e tente novamente.';return;}
-    activeMember=person;card.hidden=true;loginPanel.hidden=true;memberPanel.hidden=false;
+    if(error){app.status('loginStatus','Não foi possível carregar seu cadastro.','error');return;}
+    activeMember=person;loginPanel.hidden=true;memberPanel.hidden=false;
     atualizarEnvioFoto(person);
     document.getElementById('fallbackPhoto').textContent=person?.foto_pendente?'AGUARDANDO APROVAÇÃO':'TOQUE PARA ENVIAR FOTO';
     if(!person){notice.hidden=false;notice.textContent='Seu usuário ainda não está vinculado a um cadastro no Colonial. Procure a administração.';card.hidden=true;return;}
     if(person.situacao!=='ativo'){notice.hidden=false;notice.textContent=`Sua situação cadastral é: ${person.situacao.toUpperCase()}. A carteirinha não está liberada.`;card.hidden=true;return;}
-    notice.hidden=true;
+    notice.hidden=true;card.hidden=false;
     document.getElementById('memberName').textContent=person.nome;
     document.getElementById('memberNumber').textContent=person.matricula;
     document.getElementById('memberStatus').textContent='ATIVO';
     document.getElementById('memberPhoto').hidden=true;
     document.getElementById('fallbackPhoto').hidden=false;
+    // Mostra a foto APROVADA ou a FOTO PENDENTE como pre-visualizacao, sem
+    // dar ao associado a possibilidade de substituir a foto ja enviada.
+    const caminhoExibido = person.foto_pendente || person.caminho_foto;
+    if (caminhoExibido) {
+      const {data:photo,error:photoError}=await sb.storage.from('fotos-associados').createSignedUrl(caminhoExibido,120);
+      
+if (!photoError && photo?.signedUrl) {
+    mostrarFoto(photo.signedUrl);
+
+    const membroAtual = person;
+    const fotoOriginal = photo.signedUrl;
+
+    try {
+        const resposta = await fetch(fotoOriginal);
+        if (!resposta.ok) {
+            throw new Error('Foto indisponível');
+        }
+
+        const imagem = await resposta.blob();
+        const fotoTratada = await prepararFoto(imagem);
+
+        if (activeMember === membroAtual) {
+            if (localPhotoPreview) {
+                URL.revokeObjectURL(localPhotoPreview);
+            }
+
+            localPhotoPreview = URL.createObjectURL(fotoTratada);
+            mostrarFoto(localPhotoPreview);
+        }
+    } catch (erro) {
+        console.warn('Não foi possível remover o fundo:', erro);
+    }
+}
+
+      else if (localPhotoPreview) mostrarFoto(localPhotoPreview);
+      else document.getElementById('fallbackPhoto').textContent='FOTO EM ANALISE';
+    }
+
     const url=new URL(app.config.appBaseUrl.replace(/\/$/,'')+'/validar.html');url.searchParams.set('t',person.token_validacao);
     const qr=document.getElementById('qr');qr.replaceChildren();
     if(window.QRCode)new window.QRCode(qr,{text:url.toString(),width:256,height:256,correctLevel:window.QRCode.CorrectLevel.M});
     else{const a=document.createElement('a');a.href=url.href;a.textContent='Validar carteirinha';qr.append(a);}
     app.status('cardStatusMessage','Sua carteirinha é pessoal. A validação depende de conexão com a internet.');
-    const caminhoExibido = person.foto_pendente || person.caminho_foto;
-    if (localPhotoUser !== user.id || localPhotoPath !== caminhoExibido) limparFotoLocal();
-    if (caminhoExibido) {
-      if (localPhotoPreview) {
-        try { await exibirFotoPronta(localPhotoPreview, person); }
-        catch (_) { limparFotoLocal(); await carregarFoto(person, user.id, caminhoExibido); }
-      } else {
-        app.status('cardStatusMessage','Preparando sua carteirinha…');
-        await carregarFoto(person, user.id, caminhoExibido);
-      }
-    }
-    if (activeMember !== person) return;
-    card.hidden=false;
-    app.status('cardStatusMessage','Sua carteirinha é pessoal. A validação depende de conexão com a internet.');
-  }
-  async function exibirFotoPronta(url, person) {
-    const imagem = new Image();
-    imagem.src = url;
-    await imagem.decode();
-    if (activeMember === person) mostrarFoto(url);
-  }
-
-  async function carregarFoto(person, uid, caminho) {
-    const atual = () => activeMember === person &&
-      (person.foto_pendente || person.caminho_foto) === caminho;
-    try {
-      const {data, error} = await sb.storage.from('fotos-associados').createSignedUrl(caminho,120);
-      if (error || !data?.signedUrl) throw new Error('Foto indisponível');
-      if (!atual()) return;
-      const resposta = await fetch(data.signedUrl);
-      if (!resposta.ok) throw new Error('Foto indisponível');
-      const imagem = await resposta.blob();
-      if (!atual()) return;
-      // Novos arquivos identificados já foram tratados antes do envio.
-      const tratada = caminho.endsWith('-fundo-branco.jpg') ? imagem : await prepararFoto(imagem);
-      if (!atual()) return;
-      limparFotoLocal();
-      localPhotoPreview = URL.createObjectURL(tratada);
-      localPhotoPath = caminho; localPhotoUser = uid;
-      await exibirFotoPronta(localPhotoPreview, person);
-    } catch (erro) {
-      console.warn('Não foi possível preparar a fotografia:', erro);
-      if (atual()) document.getElementById('fallbackPhoto').textContent = 'FOTO INDISPONÍVEL';
-    }
   }
     // Preferencia de acesso biometrico neste navegador
   const bioKey = 'colonial-bio-preferencia-v2';
@@ -599,7 +586,10 @@ ctx.filter = 'none';
     card.hidden=true;
     activeMember=null;
 
-    limparFotoLocal();
+    if(localPhotoPreview){
+      URL.revokeObjectURL(localPhotoPreview);
+      localPhotoPreview=null;
+    }
   });
 
   if(sb){
@@ -613,24 +603,10 @@ ctx.filter = 'none';
         await entrarBio();
       } else if(session) {
         await showMember();
-      } else {
-        loginPanel.hidden=false;
       }
-    } catch (error) {
-      loginPanel.hidden=true;
-      memberPanel.hidden=false;
-      card.hidden=true;
-      notice.hidden=false;
-      notice.textContent='Não foi possível verificar seu acesso. Volte ao menu e tente novamente.';
     } finally {
       btn.disabled=false;
     }
-  } else {
-    loginPanel.hidden=false;
   }
-  clearTimeout(window.cardBootTimer);
-  document.documentElement.classList.remove('card-boot');
-  const boot = document.getElementById('cardBoot');
-  if (boot) boot.hidden = true;
 })();
     
