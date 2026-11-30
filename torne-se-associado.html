@@ -56,11 +56,44 @@ let turnstileToken = '';
 let widgetId = null;
 let enviando = false;
 let concluido = false;
+let erroEnvio = false;
 
 const captcha = document.createElement('div');
 captcha.id = 'colonial-turnstile';
 captcha.style.margin = '16px 0';
 sendBtn.before(captcha);
+const captchaStatus = document.createElement('p');
+captchaStatus.className = 'status';
+captchaStatus.setAttribute('role','status');
+captchaStatus.setAttribute('aria-live','polite');
+captcha.after(captchaStatus);
+const repetirCaptcha = document.createElement('button');
+repetirCaptcha.type = 'button';
+repetirCaptcha.className = 'btn light full';
+repetirCaptcha.textContent = 'REFAZER VERIFICAÇÃO';
+repetirCaptcha.hidden = true;
+captchaStatus.after(repetirCaptcha);
+sendStatus.setAttribute('aria-live','polite');
+function mostrarErroEnvio(mensagem) {
+  erroEnvio = true;
+  sendStatus.style.color = '#b91c1c';
+  sendStatus.textContent = mensagem;
+}
+function reiniciarCaptcha() {
+  turnstileToken = '';
+  atualizarBotao();
+  if (enviando || concluido) return;
+  repetirCaptcha.hidden = true;
+  captchaStatus.textContent = 'Aguardando nova verificação…';
+  try {
+    if (widgetId !== null && window.turnstile) window.turnstile.reset(widgetId);
+    else renderCaptcha();
+  } catch (_) {
+    captchaStatus.textContent = 'Não foi possível reiniciar. Atualize a página se o problema persistir.';
+    repetirCaptcha.hidden = false;
+  }
+}
+repetirCaptcha.addEventListener('click', reiniciarCaptcha);
 
 $('previewNotice').textContent = 'Preencha os dados para solicitar sua associação ao Colonial Esporte Clube.';
 
@@ -90,19 +123,27 @@ function renderCaptcha() {
   widgetId = window.turnstile.render(captcha, {
     sitekey: '0x4AAAAAAGU4QD9BmLzOnqm0',
     action: 'solicitar_associacao',
-    theme: 'light', size: 'flexible',
+    theme: 'light', size: 'flexible', retry: 'never', 'refresh-expired': 'manual', 'refresh-timeout': 'manual',
     callback: function(token) {
       if (concluido || enviando) return;
       turnstileToken = token;
-      sendStatus.textContent = 'Verificação de segurança concluída.';
+      captchaStatus.textContent = 'Verificação de segurança concluída. Você pode enviar.';
+      repetirCaptcha.hidden = true;
+      if (!erroEnvio) sendStatus.textContent = '';
       atualizarBotao();
     },
-    'expired-callback': function() { turnstileToken = ''; atualizarBotao(); },
+    'expired-callback': function() {
+      turnstileToken = ''; atualizarBotao();
+      if (!enviando && !concluido) { captchaStatus.textContent = 'Verificação vencida. Toque em refazer verificação.'; repetirCaptcha.hidden = false; }
+    },
     'error-callback': function() {
       turnstileToken = ''; atualizarBotao();
-      if (!enviando && !concluido) sendStatus.textContent = 'Falha na verificação. Tente novamente.';
+      if (!enviando && !concluido) { captchaStatus.textContent = 'Falha na verificação de segurança. Confira a conexão e toque em refazer verificação.'; repetirCaptcha.hidden = false; }
     },
-    'timeout-callback': function() { turnstileToken = ''; atualizarBotao(); }
+    'timeout-callback': function() {
+      turnstileToken = ''; atualizarBotao();
+      if (!enviando && !concluido) { captchaStatus.textContent = 'Tempo de verificação esgotado.'; repetirCaptcha.hidden = false; }
+    }
   });
 }
 function mostrarEtapa(n, mover = true) {
@@ -133,6 +174,8 @@ function validarEtapa(n) {
       });
       campo.setCustomValidity(valido ? '' : 'Informe um CPF válido.');
     }
+    if (campo.id === 'nome') campo.setCustomValidity(campo.value.trim().split(/\s+/).length >= 2 ? '' : 'Informe o nome completo, com nome e sobrenome.');
+    if (campo.id === 'data_nascimento') campo.setCustomValidity(campo.value && campo.value < '1900-01-01' ? 'Informe uma data de nascimento válida.' : '');
     if (campo.id === 'cep') campo.setCustomValidity(digits(campo.value).length === 8 ? '' : 'Informe um CEP com oito números.');
     if (campo.id === 'telefone') campo.setCustomValidity([10,11].includes(digits(campo.value).length) ? '' : 'Informe o telefone com DDD.');
     if (campo.required && campo.type !== 'checkbox' && campo.type !== 'date' && !campo.value.trim()) campo.setCustomValidity('Preencha este campo.');
@@ -165,7 +208,8 @@ configScript.onload = () => {
   document.head.append(script);
 };
 document.head.append(configScript);
-sendStatus.textContent = 'Aguardando verificação de segurança…';
+captchaStatus.textContent = 'Aguardando verificação de segurança…';
+sendStatus.textContent = '';
 
 form.addEventListener('submit', async e => {
   e.preventDefault();
@@ -184,21 +228,35 @@ form.addEventListener('submit', async e => {
   body.confirmacao = $('confirmacao').checked;
   body.turnstileToken = turnstileToken;
   enviando = true;
+  erroEnvio = false;
+  sendStatus.style.color = '';
+  repetirCaptcha.hidden = true;
+  captchaStatus.textContent = '';
   turnstileToken = '';
   atualizarBotao();
   const controles = [...form.elements].filter(c => c !== sendBtn && !c.disabled);
   controles.forEach(c => c.disabled = true);
   sendBtn.textContent = 'ENVIANDO…';
   sendStatus.textContent = 'Enviando sua solicitação com segurança…';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
   try {
     const response = await fetch(config.supabaseUrl + '/functions/v1/solicitar-associacao', {
-      method:'POST', headers:{'Content-Type':'application/json','apikey':config.supabasePublishableKey}, body:JSON.stringify(body)
+      method:'POST', headers:{'Content-Type':'application/json','apikey':config.supabasePublishableKey}, body:JSON.stringify(body), signal:controller.signal
     });
-    const data = await response.json();
-    if (!response.ok || data.sucesso !== true) throw Error(data.erro || 'Não foi possível enviar a solicitação.');
+    let data;
+    try { data = await response.json(); }
+    catch (e) { if (controller.signal.aborted) throw e; throw Error('Resposta inesperada do servidor (HTTP '+response.status+').'); }
+    if (!response.ok || data?.sucesso !== true) {
+      const detalhe = typeof data?.erro === 'string' ? data.erro : 'Não foi possível enviar a solicitação.';
+      const codigo = typeof data?.codigo === 'string' && /^[A-Z_]{1,50}$/.test(data.codigo) ? ' ['+data.codigo+']' : '';
+      throw Error(detalhe+codigo+' (HTTP '+response.status+')');
+    }
     concluido = true;
     form.reset();
     captcha.hidden = true;
+    captchaStatus.hidden = true;
+    repetirCaptcha.hidden = true;
     nav.hidden = true;
     progresso.hidden = true;
     etapas[3].querySelector('.checkline').hidden = true;
@@ -206,13 +264,17 @@ form.addEventListener('submit', async e => {
     sendStatus.textContent = 'Solicitação recebida para análise. Aguarde as orientações do clube por e-mail.';
     sendStatus.style.color = '#15803d';
   } catch (error) {
-    sendStatus.textContent = error.message || 'Falha de conexão. Tente novamente.';
+    mostrarErroEnvio(controller.signal.aborted
+      ? 'O servidor demorou a responder. A solicitação pode ter sido recebida; confira com a secretaria antes de repetir.'
+      : (error.message || 'Falha de conexão. Tente novamente.'));
     sendBtn.textContent = 'ENVIAR SOLICITAÇÃO';
   } finally {
+    clearTimeout(timeout);
     enviando = false;
     if (!concluido) {
       controles.forEach(c => c.disabled = false);
-      if (widgetId !== null && window.turnstile) window.turnstile.reset(widgetId);
+      captchaStatus.textContent = 'Para tentar novamente, refaça a verificação. Seus dados foram preservados.';
+      repetirCaptcha.hidden = false;
     }
     atualizarBotao();
   }
