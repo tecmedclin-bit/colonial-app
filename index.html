@@ -1052,11 +1052,11 @@ $('cadastro').addEventListener('submit',async event=>{
     try{
         const sessao=await sb.auth.getSession();
         if(sessao.error||sessao.data.session)throw new Error('Encerre a sessão atual antes de criar outra conta.');
-        const {data,error}=await sb.auth.signUp({email,password:senha,options:{emailRedirectTo:new URL('cadastro-app.html',location.href).href,data:{cadastro_colonial_app:true,nome,telefone}}});
+        const {data,error}=await sb.auth.signUp({email,password:senha,options:{emailRedirectTo:'https://tecmedclin-bit.github.io/colonial-app/confirmar-cadastro.html',data:{cadastro_colonial_app:true,nome,telefone}}});
         if(error)throw error;
         $('cadastro').reset();
         if(data.session){await finalizarCadastro();}
-        else{mostrarLogin();mensagem('Confira sua caixa de entrada e o spam. Se o cadastro estiver pendente, confirme seu e-mail antes de entrar.','success');}
+        else{mostrarLogin(true);mensagem('Cadastro recebido! Confirme seu e-mail pelo link enviado à sua caixa de entrada (ou spam). Depois, entre com a senha que você acabou de criar.','success');}
     }catch(erro){mensagem('Não foi possível concluir: '+erro.message,'error');}
     finally{ocupadoEstado(false);}
 });

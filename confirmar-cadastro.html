@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#092748"><meta name="referrer" content="no-referrer"><title>Confirmação de e-mail | Colonial Esporte Clube</title>
+<style>*{box-sizing:border-box}body{margin:0;background:linear-gradient(150deg,#123c70,#041329);color:#fff;font:16px Arial,sans-serif;min-height:100vh;display:grid;place-items:center;padding:22px}.card{width:min(100%,420px);text-align:center;padding:28px 22px;border:1px solid #ffffff30;border-radius:18px;background:#092748;box-shadow:0 16px 45px #0003}img{width:94px;height:auto}h1{font-size:23px;line-height:1.3}p{font-size:14px;line-height:1.65;color:#dce8f5}.club{letter-spacing:.08em;font-size:11px;font-weight:bold}.mark{font-size:44px;line-height:1.1;color:#a9efc5}button,a.action{display:block;width:100%;padding:14px 12px;border:0;border-radius:8px;background:white;color:#092748;font:bold 13px Arial;text-decoration:none;margin:14px 0;cursor:pointer}button:disabled{opacity:.6;cursor:wait}.secondary{color:#dce8f5;font-size:13px}small{display:block;color:#b6c9e0;font-size:11px;margin-top:24px}[hidden]{display:none!important}</style>
+<script>
+// Capture the credential before loading external scripts; never persist it in the URL.
+window.colonialConfirmation=(()=>{const q=new URLSearchParams(location.search),h=new URLSearchParams(location.hash.slice(1));const result={token:h.get('token_hash')||q.get('token_hash'),type:h.get('type')||q.get('type'),access:h.get('access_token'),refresh:h.get('refresh_token'),error:h.get('error')||q.get('error')||h.get('error_code')||q.get('error_code')};history.replaceState(null,'',location.pathname);return result;})();
+</script></head><body><main class="card"><img src="assets/brasao-colonial.png" alt="Brasão do Colonial Esporte Clube"><p class="club">COLONIAL ESPORTE CLUBE</p><div class="mark" id="mark" hidden aria-hidden="true">✓</div><h1 id="title">Confirme seu e-mail</h1><p id="message" role="status" aria-live="polite">Conclua a confirmação do seu endereço de e-mail. Sua senha continua a mesma.</p><button id="confirm" type="button" disabled>CONFIRMAR MEU E-MAIL</button><a class="action" id="login" href="cadastro-app.html?modo=login" hidden>FAZER LOGIN</a><a class="secondary" href="./">Voltar ao aplicativo</a><small>Aplicativo oficial · Colonial Esporte Clube</small></main>
+<script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script>
+(()=>{'use strict';const $=id=>document.getElementById(id),link=window.colonialConfirmation;delete window.colonialConfirmation;const config=window.COLONIAL_CONFIG||{};let client,busy=false;
+function fail(message){$('title').textContent='Não foi possível confirmar';$('message').textContent=message;$('confirm').hidden=true;$('login').hidden=false;}
+function success(){$('mark').hidden=false;$('title').textContent='E-mail confirmado com sucesso!';$('message').textContent='Seu e-mail foi confirmado. Entre no aplicativo com o e-mail e a senha que você criou para concluir seu acesso.';$('confirm').hidden=true;$('login').hidden=false;}
+if(link.error){fail('Este link pode estar vencido ou já ter sido utilizado. Se seu e-mail já foi confirmado, faça login. Caso contrário, solicite um novo link de confirmação.');return;}
+if(!['email','signup'].includes(link.type)||(!link.token&&!(link.access&&link.refresh))){fail('Abra o link de confirmação enviado no e-mail de cadastro. Se já confirmou, faça login.');return;}
+if(!window.supabase||!config.supabaseUrl||!config.supabasePublishableKey){fail('Conexão indisponível. Reabra o link original quando sua conexão voltar.');return;}
+// Isolated, in-memory auth: confirmation cannot overwrite another user’s stored login.
+client=window.supabase.createClient(config.supabaseUrl,config.supabasePublishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'colonial-confirmation-only'}});
+async function confirm(){if(busy)return;busy=true;$('confirm').disabled=true;$('confirm').textContent='CONFIRMANDO…';$('message').textContent='Validando a confirmação do e-mail…';try{
+ const response=link.token?await client.auth.verifyOtp({token_hash:link.token,type:'email'}):await client.auth.setSession({access_token:link.access,refresh_token:link.refresh});
+ if(response.error||!response.data?.session)throw Error('invalid');
+ const {data,error}=await client.auth.getUser();if(error||!data?.user?.email_confirmed_at||data.user.user_metadata?.cadastro_colonial_app!==true)throw Error('invalid');
+ success();
+ }catch(_){fail('Não foi possível validar este link. Ele pode ter vencido ou já ter sido utilizado. Tente entrar com sua senha; se o e-mail ainda não estiver confirmado, solicite um novo link.');}
+ finally{link.token=link.access=link.refresh=null;busy=false;try{await client.auth.signOut({scope:'local'});}catch(_){/* in-memory only */}}
+}
+$('confirm').disabled=false;$('confirm').addEventListener('click',confirm);if(!link.token)confirm();
+})();
+</script></body></html>
