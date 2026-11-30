@@ -419,6 +419,85 @@ function renderizar() {
         });
 
         acoes.append(botao);
+
+const excluir = criarElemento(
+    'button',
+    'btn small suspender',
+    'Excluir usuário'
+);
+
+excluir.type = 'button';
+excluir.style.marginLeft = '8px';
+
+excluir.addEventListener('click', async () => {
+
+    if (!administrador || excluir.disabled || botao.disabled) return;
+
+    const adminAtual = administrador;
+
+    const confirmacao = window.prompt(
+        'ATENÇÃO!\n\n' +
+        'Deseja excluir definitivamente ' + usuario.nome + '?\n\n' +
+        'Digite EXCLUIR para confirmar.'
+    );
+
+    if (confirmacao === null) return;
+
+    if (confirmacao.trim().toUpperCase() !== 'EXCLUIR') {
+        alert('Digite EXCLUIR para confirmar.');
+        return;
+    }
+
+    excluir.disabled = true;
+    botao.disabled = true;
+
+    mensagem('Excluindo usuário...');
+
+    try {
+
+        if (!await verificarAdmin() || administrador !== adminAtual) {
+            bloquearAcesso();
+            return;
+        }
+
+        const { data, error } = await sb.rpc(
+            'excluir_usuario_app',
+            {
+                p_usuario_id: usuario.usuario_id,
+                p_confirmacao: 'EXCLUIR'
+            }
+        );
+
+        if (error) throw error;
+
+        if (data !== true) {
+            throw new Error('Exclusão não confirmada.');
+        }
+
+        await carregar();
+
+        mensagem(
+            'Usuário excluído definitivamente.',
+            'note ok'
+        );
+
+    } catch (erro) {
+
+        mensagem(
+            'Não foi possível excluir: ' + erro.message,
+            'error'
+        );
+
+    } finally {
+
+        excluir.disabled = false;
+        botao.disabled = false;
+
+    }
+
+});
+
+acoes.append(excluir);
         quadro.append(acoes);
 
         $('lista').append(quadro);
