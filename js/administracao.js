@@ -17,224 +17,108 @@
   const fields='nome,cpf,rg,data_nascimento,estado_civil,profissao,email,telefone,cep,endereco,numero,complemento,bairro,cidade,estado';
   async function allRows(table,columns){const out=[];const step=200;for(let start=0;;start+=step){const {data,error}=await sb.from(table).select(columns).order('id',{ascending:true}).range(start,start+step-1);if(error)throw error;out.push(...data);if(data.length<step)break;}return out.sort((a,b)=>String(a.nome).localeCompare(String(b.nome),'pt-BR',{sensitivity:'base'})||String(a.id).localeCompare(String(b.id)));}
   function fieldGrid(m,request=false){const grid=el('div','details-grid');const fields=[['Nome completo',m.nome],['CPF',formatCpf(m.cpf)],['RG',m.rg],['Nascimento',date(m.data_nascimento)],['Estado civil',m.estado_civil],['Profissão',m.profissao],['Telefone / WhatsApp',m.telefone],['E-mail',m.email],['CEP',m.cep],['Rua / Avenida',m.endereco],['Número',m.numero],['Complemento',m.complemento],['Bairro',m.bairro],['Cidade',m.cidade],['Estado',m.estado]];if(!request)fields.push(['Matrícula',m.matricula],['Data de admissão',date(m.data_admissao)]);fields.push(['Situação',String(m.situacao||'').toUpperCase()],['Cadastro recebido em',date(m.criado_em)]);for(const [k,v] of fields){const f=el('div','field');f.append(el('small','',k),el('strong','',v||'Não informado'));grid.append(f);}return grid;}
-  
+
   function makeRequestActions(m) {
     const row = el('div','actions');
-
-    if (m.situacao !== 'pendente') {
-      row.append(el('p','small','Solicitação já analisada.'));
-      return row;
-    }
-
-    async function processar(aprovar) {
-      if (!currentAdmin) return;
-
-      const mensagem = aprovar
-        ? 'Aprovar a solicitação de ' + m.nome + ' e enviar o convite por e-mail?'
-        : 'Rejeitar a solicitação de ' + m.nome + '?';
-
-      if (!window.confirm(mensagem)) return;
-
-      aceitar.disabled = true;
-      rejeitar.disabled = true;
-
-      const adminId = currentAdmin.id;
-
-      app.status('requestsStatus','Processando solicitação…');
-
+    const adminId = currentAdmin?.id;
+    const pendente = m.situacao === 'pendente';
+    const podeExcluir = ['pendente','rejeitada','rejeitado'].includes(m.situacao);
+    const controles = [];
+    const valid = () => Boolean(adminId && currentAdmin?.id === adminId && row.isConnected);
+    let ocupado = false;
+    function bloquear() { controles.forEach(b=>b.disabled=true); }
+    async function executar(acao) {
+      if (!valid() || ocupado || controles.some(b=>b.disabled)) return;
+      if (acao === 'excluir') {
+        const confirmacao = window.prompt('ATENÇÃO!\n\nDeseja excluir definitivamente a solicitação de '+m.nome+'?\nEsta operação não exclui um associado já cadastrado.\n\nDigite EXCLUIR para confirmar.');
+        if (confirmacao === null) return;
+        if (confirmacao.trim().toUpperCase() !== 'EXCLUIR') { alert('Digite EXCLUIR para confirmar.'); return; }
+      } else {
+        const mensagem = acao === 'aprovar' ? 'Aprovar a solicitação de '+m.nome+' e enviar o convite por e-mail?' : 'Rejeitar a solicitação de '+m.nome+'?';
+        if (!window.confirm(mensagem)) return;
+      }
+      if (!valid()) return;
+      ocupado=true; bloquear();
+      app.status('requestsStatus',acao==='excluir'?'Excluindo solicitação…':'Processando solicitação…');
       try {
-        if (aprovar) {
-          const {data,error} = await sb.functions.invoke(
-            'aprovar-solicitacao',
-            {body:{solicitacao_id:String(m.id)}}
-          );
-
-          if (error) {
-            throw Error(await app.functionError(error));
-          }
-
-          if (data?.sucesso !== true) {
-            throw Error('Aprovação não confirmada.');
-          }
-
-          if (currentAdmin?.id !== adminId) return;
-
-          await refresh();
-
-          app.status(
-            'requestsStatus',
-            'Solicitação aprovada. Matrícula: ' + data.matricula + '. Convite enviado.',
-            'note ok'
-          );
-
+        let mensagem;
+        if (acao === 'aprovar') {
+          const {data,error}=await sb.functions.invoke('aprovar-solicitacao',{body:{solicitacao_id:String(m.id)}});
+          if(error) throw Error(await app.functionError(error));
+          if(data?.sucesso!==true) throw Error('Aprovação não confirmada.');
+          mensagem='Solicitação aprovada. Matrícula: '+data.matricula+'. Convite enviado.';
+        } else if (acao === 'rejeitar') {
+          const {error}=await sb.rpc('rejeitar_solicitacao_associacao',{p_solicitacao_id:m.id});
+          if(error) throw Error(error.message);
+          mensagem='Solicitação rejeitada.';
         } else {
-          const {error} = await sb.rpc(
-            'rejeitar_solicitacao_associacao',
-            {p_solicitacao_id:m.id}
-          );
-
-          if (error) throw Error(error.message);
-
-          if (currentAdmin?.id !== adminId) return;
-
-          await refresh();
-
-          app.status(
-            'requestsStatus',
-            'Solicitação rejeitada.',
-            'note ok'
-          );
+          const {data,error}=await sb.rpc('excluir_solicitacao_associacao',{p_solicitacao_id:m.id,p_confirmacao:'EXCLUIR'});
+          if(error) throw Error(error.message);
+          if(data!==true) throw Error('Exclusão não confirmada.');
+          mensagem='Solicitação excluída definitivamente.';
         }
-
-      } catch (error) {
-        if (currentAdmin?.id !== adminId) return;
-
+        if(currentAdmin?.id!==adminId) return;
         await refresh();
-
-        app.status(
-          'requestsStatus',
-          app.errMessage(error),
-          'error'
-        );
+        if(currentAdmin?.id===adminId) app.status('requestsStatus',mensagem,'note ok');
+      } catch(error) {
+        if(currentAdmin?.id!==adminId) return;
+        await refresh();
+        if(currentAdmin?.id===adminId) app.status('requestsStatus',app.errMessage(error),'error');
       }
     }
-
-    const aceitar = button(
-      'Aprovar solicitação',
-      ()=>processar(true),
-      'btn small'
-    );
-
-    const rejeitar = button(
-      'Rejeitar solicitação',
-      ()=>processar(false),
-      'btn small'
-    );
-
-    rejeitar.style.background = '#b91c1c';
-    rejeitar.style.color = '#fff';
-
-    aceitar.disabled = true;
-    rejeitar.disabled = true;
-
-    row.append(aceitar,rejeitar);
-
-    sb.from('solicitacoes_associacao')
-      .select('situacao,processamento_id')
-      .eq('id',m.id)
-      .maybeSingle()
-      .then(({data,error})=>{
-        if (!currentAdmin) return;
-
-        if (!error && data &&
-            data.situacao === 'pendente' &&
-            !data.processamento_id) {
-          aceitar.disabled = false;
-          rejeitar.disabled = false;
-        } else {
-          row.append(el(
-            'p','small',
-            'Solicitação indisponível ou em processamento. Atualize e confira.'
-          ));
-        }
-      });
-
+    function add(label,acao,vermelho=false) {
+      const b=button(label,()=>executar(acao),'btn small');
+      b.disabled=true;
+      if(vermelho){b.style.background='#b91c1c';b.style.color='#fff';b.style.borderColor='#b91c1c';}
+      controles.push(b);row.append(b);
+    }
+    if(pendente){add('Aprovar solicitação','aprovar');add('Rejeitar solicitação','rejeitar',true);}
+    else row.append(el('p','small','Solicitação já analisada.'));
+    if(podeExcluir)add('Excluir solicitação','excluir',true);
+    if(controles.length){
+      sb.from('solicitacoes_associacao').select('situacao,processamento_id').eq('id',m.id).maybeSingle().then(({data,error})=>{
+        if(!valid()||ocupado)return;
+        if(!error&&data&&data.situacao===m.situacao&&!data.processamento_id) controles.forEach(b=>b.disabled=false);
+        else row.append(el('p','small','Solicitação indisponível ou em processamento. Atualize e confira.'));
+      }).catch(()=>{if(valid())row.append(el('p','small','Não foi possível verificar a solicitação. Atualize a relação.'));});
+    }
     return row;
   }
 
   function makeDetails(m,request=false) {
     const box = el('details','member');
-
     if (!request) box.dataset.memberId = String(m.id);
-
     const summary = el('summary');
     const title = el('div');
-
-    title.append(
-      el('h3','',m.nome),
-      el('small','',request
-        ? 'Solicitação de associação'
-        : `${m.matricula} • CPF ***.***.${digits(m.cpf).slice(6,9)}-**`)
-    );
-
-    summary.append(
-      title,
-      el('span',`pill ${m.situacao}`,String(m.situacao).toUpperCase())
-    );
-
+    title.append(el('h3','',m.nome),el('small','',request?'Solicitação de associação':`${m.matricula} • CPF ***.***.${digits(m.cpf).slice(6,9)}-**`));
+    summary.append(title,el('span',`pill ${m.situacao}`,String(m.situacao).toUpperCase()));
     box.append(summary);
-
-    const body = el('div','member-body');
-    box.append(body);
-
+    const body = el('div','member-body');box.append(body);
     let initialized = false;
-
     box.addEventListener('toggle',()=>{
-
       if (!box.open || initialized || !currentAdmin) return;
-
       initialized = true;
-
       const printHead = el('div','print-head');
-
-      printHead.append(
-        el('h2','','COLONIAL ESPORTE CLUBE'),
-        el('p','',request
-          ? 'SOLICITAÇÃO DE ASSOCIAÇÃO'
-          : 'FICHA CADASTRAL DO ASSOCIADO')
-      );
-
+      printHead.append(el('h2','','COLONIAL ESPORTE CLUBE'),el('p','',request?'SOLICITAÇÃO DE ASSOCIAÇÃO':'FICHA CADASTRAL DO ASSOCIADO'));
       body.append(printHead);
-
       if (!request) {
-        const photos = el('div','photo-row');
-        body.append(photos);
-
-        for (const [path,label] of [
-          [m.caminho_foto,'Fotografia aprovada'],
-          [m.foto_pendente,'Fotografia pendente']
-        ]) {
+        const photos = el('div','photo-row');body.append(photos);
+        for (const [path,label] of [[m.caminho_foto,'Fotografia aprovada'],[m.foto_pendente,'Fotografia pendente']]) {
           if (!path) continue;
-
-          const fig = el('figure');
-          const img = el('img','photo-preview');
-          img.alt = label;
-
-          const cap = el('figcaption','',label);
-
-          fig.append(img,cap);
-          photos.append(fig);
-
-          sb.storage.from('fotos-associados')
-            .createSignedUrl(path,120)
-            .then(({data,error})=>{
-              if (!currentAdmin || !box.isConnected) return;
-
-              if (!error && data?.signedUrl) {
-                img.src = data.signedUrl;
-              } else {
-                cap.textContent = label + ' — indisponível';
-              }
-            });
+          const fig = el('figure');const img = el('img','photo-preview');img.alt = label;
+          const cap = el('figcaption','',label);fig.append(img,cap);photos.append(fig);
+          sb.storage.from('fotos-associados').createSignedUrl(path,120).then(({data,error})=>{
+            if (!currentAdmin || !box.isConnected) return;
+            if (!error && data?.signedUrl) img.src = data.signedUrl;
+            else cap.textContent = label + ' — indisponível';
+          });
         }
-
-        if (!m.caminho_foto && !m.foto_pendente) {
-          photos.append(el('small','','Nenhuma fotografia cadastrada.'));
-        }
+        if (!m.caminho_foto && !m.foto_pendente) photos.append(el('small','','Nenhuma fotografia cadastrada.'));
       }
-
-      body.append(fieldGrid(m,request));
-
-      body.append(
-        request
-          ? makeRequestActions(m)
-          : makeActions(m,box)
-      );
+      body.append(fieldGrid(m,request));body.append(request?makeRequestActions(m):makeActions(m,box));
     });
-
     return box;
   }
-
   function openCadastroEditor(m,box){
     if(!currentAdmin||!box.isConnected)return;
     const existing=box.querySelector('.cadastro-editor');
@@ -283,82 +167,24 @@
     if(m.foto_pendente){rpcBtn('Aprovar foto','aprovar_foto_associado',{p_associado_id:m.id},'Aprovar esta fotografia?','btn small');rpcBtn('Rejeitar foto','rejeitar_foto_associado',{p_associado_id:m.id},'Rejeitar esta fotografia?');}
     if(m.caminho_foto&&!m.foto_pendente){if(m.foto_troca_autorizada)row.append(el('span','pill pendente','NOVA FOTO AUTORIZADA'));else rpcBtn('Autorizar troca da foto','autorizar_troca_foto_associado',{p_associado_id:m.id},`Autorizar ${m.nome} a enviar uma nova fotografia? A atual permanece até aprovação.`);}
     const photoLabel=el('label','btn small light',m.caminho_foto?'Atualizar foto':'Enviar foto');const file=el('input');file.type='file';file.accept='image/jpeg,image/png,image/webp';file.hidden=true;photoLabel.append(file);file.addEventListener('change',async()=>{const image=file.files?.[0];if(!image||!currentAdmin)return;if(!['image/jpeg','image/png','image/webp'].includes(image.type)||image.size>5*1024*1024){app.status('listStatus','A foto precisa ser JPEG, PNG ou WebP e ter até 5 MB.','error');file.value='';return;}file.disabled=true;app.status('listStatus','Enviando fotografia…');try{const ext={'image/jpeg':'jpg','image/png':'png','image/webp':'webp'}[image.type];const path=`${m.id}/${crypto.randomUUID()}.${ext}`;const {error:up}=await sb.storage.from('fotos-associados').upload(path,image,{contentType:image.type,upsert:false});if(up)throw Error('Não foi possível armazenar a fotografia.');const {error}=await sb.rpc('definir_foto',{p_associado_id:m.id,p_caminho:path});if(error)throw Error('Foto enviada, mas não vinculada.');await refresh();}catch(e){app.status('listStatus',e.message||'Erro ao enviar a foto.','error');}finally{file.disabled=false;file.value='';}});row.append(photoLabel);
-    
-row.append(button('Editar cadastro',()=>openCadastroEditor(m,box),'btn small'));
-
-if (['pendente','suspenso','rejeitado'].includes(m.situacao)) {
-
-  const excluir = button('Excluir associado', async () => {
-
-    if (!currentAdmin || excluir.disabled) return;
-
-    const confirmacao = window.prompt(
-      'ATENÇÃO!\n\n' +
-      'Deseja excluir definitivamente ' + m.nome + '?\n\n' +
-      'A ficha, a conta de acesso e as fotografias serão removidas.\n\n' +
-      'Digite EXCLUIR para confirmar.'
-    );
-
-    if (confirmacao === null) return;
-
-if (confirmacao.trim().toUpperCase() !== 'EXCLUIR') {
-    alert('Digite a palavra EXCLUIR para confirmar.');
-    return;
-}
-
-    excluir.disabled = true;
-
-    app.status('listStatus','Excluindo associado…');
-
-    try {
-
-      const { data, error } = await sb.functions.invoke(
-        'excluir-associado',
-        {
-          body: {
-            associado_id: String(m.id),
-            confirmacao: 'EXCLUIR'
-          }
-        }
-      );
-
-      if (error) {
-        throw Error(await app.functionError(error));
-      }
-
-      if (data?.sucesso !== true) {
-        throw Error('Exclusão não confirmada.');
-      }
-
-      await refresh();
-
-      app.status(
-        'listStatus',
-        'Associado excluído definitivamente.',
-        'note ok'
-      );
-
-    } catch (error) {
-
-      app.status(
-        'listStatus',
-        app.errMessage(error),
-        'error'
-      );
-
-    } finally {
-      excluir.disabled = false;
+    row.append(button('Editar cadastro',()=>openCadastroEditor(m,box),'btn small'));
+    if (['pendente','suspenso','rejeitado'].includes(m.situacao)) {
+      const excluir=button('Excluir associado',async()=>{
+        if(!currentAdmin||excluir.disabled)return;
+        const confirmacao=window.prompt('ATENÇÃO!\n\nDeseja excluir definitivamente '+m.nome+'?\n\nA ficha, a conta de acesso e as fotografias serão removidas.\n\nDigite EXCLUIR para confirmar.');
+        if(confirmacao===null)return;
+        if(confirmacao.trim().toUpperCase()!=='EXCLUIR'){alert('Digite a palavra EXCLUIR para confirmar.');return;}
+        excluir.disabled=true;app.status('listStatus','Excluindo associado…');
+        try{
+          const {data,error}=await sb.functions.invoke('excluir-associado',{body:{associado_id:String(m.id),confirmacao:'EXCLUIR'}});
+          if(error)throw Error(await app.functionError(error));
+          if(data?.sucesso!==true)throw Error('Exclusão não confirmada.');
+          await refresh();app.status('listStatus','Associado excluído definitivamente.','note ok');
+        }catch(error){app.status('listStatus',app.errMessage(error),'error');}
+        finally{excluir.disabled=false;}
+      },'btn small');
+      excluir.style.background='#b91c1c';excluir.style.color='#ffffff';excluir.style.borderColor='#b91c1c';row.append(excluir);
     }
-
-  }, 'btn small');
-
-  excluir.style.background = '#b91c1c';
-  excluir.style.color = '#ffffff';
-  excluir.style.borderColor = '#b91c1c';
-
-  row.append(excluir);
-}
-
     row.append(button('Imprimir / salvar PDF',()=>{if(!currentAdmin)return;list.querySelectorAll('.printing').forEach(n=>n.classList.remove('printing'));box.classList.add('printing');try{window.print();}finally{box.classList.remove('printing');}}));return row;
   }
   function renderMembers(){list.replaceChildren();const q=normalize($('memberSearch').value),d=digits(q),cpfSearch=/^[\d.\-\s]+$/.test(q)&&d;const shown=members.filter(m=>!q||normalize(m.nome).includes(q)||normalize(m.matricula).includes(q)||(cpfSearch&&digits(m.cpf).includes(d)));app.status('listStatus',`Exibindo ${shown.length} de ${members.length} associados.`);if(!shown.length){list.append(el('p','small','Nenhum associado encontrado.'));return;}const fragment=document.createDocumentFragment();for(const m of shown)fragment.append(makeDetails(m));list.append(fragment);}
