@@ -14,13 +14,12 @@
   });
   const passwordInput = document.getElementById('password');
   const confirmInput = document.getElementById('confirm');
-  const numericOnly = /^[0-9]+(?![\s\S])/;
+  const validPassword = /^\d{6,}$/;
   function updatePasswordChecks() {
     const pwd = passwordInput.value;
     const confirmation = confirmInput.value;
     const requirements = [
-      ['pwd-min-length', pwd.length === 6],
-      ['pwd-numeric', numericOnly.test(pwd)],
+      ['pwd-min-length', validPassword.test(pwd)],
       ['pwd-match', confirmation.length > 0 && pwd === confirmation]
     ];
     for (const [id, valid] of requirements) {
@@ -37,39 +36,44 @@
   const submit=form.querySelector('button[type="submit"]');
   let saving=false, saved=false;
   const next=new URL('cadastro-app.html?modo=login', location.href).href;
+  function withDeadline(promise, message) {
+    let timer;
+    return Promise.race([promise, new Promise((_, reject) => {
+      timer=setTimeout(()=>reject(new Error(message)), 15000);
+    })]).finally(()=>clearTimeout(timer));
+  }
   async function continueToLogin(){
+    submit.disabled=true;
+    submit.textContent='PREPARANDO ACESSO…';
     app.status('passwordStatus','Senha salva. Preparando seu acesso…','note ok');
     try {
-      const {error}=await sb.auth.signOut({scope:'local'});
+      const {error}=await withDeadline(sb.auth.signOut({scope:'local'}), 'Tempo limite ao encerrar a sessão.');
       if(error)throw error;
       location.replace(next);
     } catch (_) {
-      app.status('passwordStatus','Sua senha foi salva. Não foi possível encerrar a sessão. Toque em Continuar para tentar novamente.','error');
+      app.status('passwordStatus','Senha salva. Toque no botão para tentar abrir o login novamente.','note ok');
+      submit.type='button';
       submit.textContent='CONTINUAR PARA O LOGIN';
-      // A senha já foi salva; não repetir a alteração de senha.
-      const retry=document.createElement('button');
-      retry.type='button';retry.className='btn full';retry.textContent='CONTINUAR PARA O LOGIN';
-      retry.addEventListener('click',async()=>{retry.disabled=true;retry.remove();await continueToLogin();},{once:true});
-      document.getElementById('passwordStatus').after(retry);
-      form.hidden=true;
+      submit.disabled=false;
+      submit.onclick=continueToLogin;
     }
   }
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); if (!app.requireConfig('passwordStatus') || saving || saved) return;
     const password=passwordInput.value, confirm=confirmInput.value;
-    if (password.length !== 6) { app.status('passwordStatus','A senha precisa ter exatamente 6 dígitos.','error');return; }
-    if (!numericOnly.test(password)) { app.status('passwordStatus','Use somente números de 0 a 9.','error');return; }
+    if (!validPassword.test(password)) { app.status('passwordStatus','A senha deve conter pelo menos 6 números, sem letras ou símbolos.','error');return; }
     if (password !== confirm) { app.status('passwordStatus','As duas senhas devem ser iguais.','error');return; }
     saving=true;submit.disabled=true;submit.textContent='SALVANDO…';
     app.status('passwordStatus','Salvando sua senha…');
     try {
-      const {data:{session},error:sessionError}=await sb.auth.getSession();
+      const {data:{session},error:sessionError}=await withDeadline(sb.auth.getSession(), 'Não foi possível validar a sessão. Confira sua conexão.');
       if(sessionError||!session)throw Error('Abra o link de ativação ou recuperação enviado ao seu e-mail antes de definir a senha.');
       const invite=window.colonialInviteOpening;
       if(invite&&(!invite.verified||invite.expected!==session.user.id))throw Error('Convite inválido. Solicite um novo link de acesso.');
-      const {data,error}=await sb.auth.updateUser({password});
-      if(error||data?.user?.id!==session.user.id)throw Error('Não foi possível confirmar a alteração da senha. Confira o link ou tente novamente.');
-      saved=true;form.reset();
+      const {data,error}=await withDeadline(sb.auth.updateUser({password}), 'Não foi possível confirmar se a senha foi salva. Confira a conexão e tente novamente.');
+      if(error)throw error;
+      if(data?.user?.id!==session.user.id)throw Error('Não foi possível confirmar a alteração da senha.');
+      saved=true;if(invite)invite.passwordSaved=true;form.reset();
       for(const field of [passwordInput,confirmInput])field.type='password';
       document.querySelectorAll('.pwd-eye').forEach(button=>{button.setAttribute('aria-pressed','false');button.setAttribute('aria-label','Mostrar senha');button.title='Mostrar senha';});
       updatePasswordChecks();
