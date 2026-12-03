@@ -47,7 +47,7 @@ $('cpf').addEventListener('input',e=>{let v=digits(e.target.value).slice(0,11);e
 $('cep').addEventListener('input',e=>{e.target.value=digits(e.target.value).slice(0,8).replace(/^(\d{5})(\d)/,'$1-$2');});
 $('telefone').addEventListener('input',e=>{const v=digits(e.target.value).slice(0,11);e.target.value=v.length<=2?v:'('+v.slice(0,2)+') '+v.slice(2,v.length>10?7:6)+(v.length>(v.length>10?7:6)?'-'+v.slice(v.length>10?7:6):'');});
 const now=new Date();$('data_nascimento').max=[now.getFullYear(),String(now.getMonth()+1).padStart(2,'0'),String(now.getDate()).padStart(2,'0')].join('-');
-$('cepBtn').addEventListener('click',async()=>{const cep=digits($('cep').value);const status=$('cepStatus');if(cep.length!==8){status.textContent='Informe um CEP com oito números.';return;}const button=$('cepBtn');button.disabled=true;status.textContent='Consultando CEP…';try{const res=await fetch('https://viacep.com.br/ws/'+cep+'/json/');if(!res.ok)throw Error();const data=await res.json();if(digits($('cep').value)!==cep)return;if(data.erro)throw Error();for(const [id,value] of Object.entries({endereco:data.logradouro,bairro:data.bairro,cidade:data.localidade,estado:data.uf})){if(value)$(id).value=value;}status.textContent='Confira o endereço e informe o número.';}catch(_){status.textContent='CEP não localizado ou serviço indisponível. Preencha o endereço manualmente.';}finally{button.disabled=false;}});
+$('cepBtn').addEventListener('click',async()=>{const cep=digits($('cep').value);const status=$('cepStatus');if(cep.length!==8){status.textContent='Informe um CEP com oito números.';return;}const button=$('cepBtn');button.disabled=true;status.textContent='Consultando CEP…';try{const res=await fetch('https://viacep.com.br/ws/'+cep+'/json/');if(!res.ok)throw Error();const data=await res.json();if(digits($('cep').value)!==cep)return;if(data.erro)throw Error();for(const [id,value] of Object.entries({endereco:data.logradouro,bairro:data.bairro,cidade:data.localidade,estado:data.uf})){if(value)$(id).value=value.toLocaleUpperCase('pt-BR');}status.textContent='Confira o endereço e informe o número.';}catch(_){status.textContent='CEP não localizado ou serviço indisponível. Preencha o endereço manualmente.';}finally{button.disabled=false;}});
 const camposMaiusculos = [
   'nome', 'rg', 'profissao', 'endereco',
   'numero', 'complemento', 'bairro', 'cidade'
@@ -240,7 +240,11 @@ form.addEventListener('submit', async e => {
   }
   const campos = ['nome','cpf','rg','data_nascimento','estado_civil','profissao','cep','endereco','numero','complemento','bairro','cidade','estado','telefone','email'];
   const body = {};
-  for (const campo of campos) body[campo] = $(campo).value.trim();
+  for (const campo of campos) {
+  body[campo] = camposMaiusculos.includes(campo)
+    ? $(campo).value.trim().toLocaleUpperCase('pt-BR')
+    : $(campo).value.trim();
+}
   body.cpf = digits(body.cpf);
   body.confirmacao = $('confirmacao').checked;
   body.turnstileToken = turnstileToken;
