@@ -54,7 +54,7 @@ button:disabled{opacity:.55;cursor:wait}
 <input id="email" type="email" autocomplete="email" maxlength="254" required>
 <label for="senha">Crie sua senha</label>
 <div class="password-field">
-<input id="senha" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo de 8 caracteres" required>
+<input id="senha" type="password" autocomplete="new-password" inputmode="numeric" minlength="6" maxlength="6" pattern="[0-9]{6}" title="Digite exatamente 6 números" placeholder="Digite 6 números" required>
 <button id="toggleCadastroSenha" class="password-toggle" type="button" aria-label="Mostrar senha" aria-controls="senha" aria-pressed="false" title="Mostrar senha">
 <svg id="CadastroSenhaEye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
 <svg id="CadastroSenhaEyeOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6 Q12 0.8 19 6 M2.5 11 Q12 23 21.5 11 M5.8 14.5 L3.2 17.5 M9.1 16.8 L7.7 20 M12 17.4 V21 M14.9 16.8 L16.3 20 M18.2 14.5 L20.8 17.5"/></svg>
@@ -62,7 +62,7 @@ button:disabled{opacity:.55;cursor:wait}
 </div>
 <label for="confirmar">Confirme sua senha</label>
 <div class="password-field">
-<input id="confirmar" type="password" autocomplete="new-password" required>
+<input id="confirmar" type="password" autocomplete="new-password" inputmode="numeric" minlength="6" maxlength="6" pattern="[0-9]{6}" title="Confirme os 6 números" placeholder="Confirme os 6 números" required>
 <button id="toggleCadastroConfirmar" class="password-toggle" type="button" aria-label="Mostrar senha" aria-controls="confirmar" aria-pressed="false" title="Mostrar senha">
 <svg id="CadastroConfirmarEye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
 <svg id="CadastroConfirmarEyeOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 6 Q12 0.8 19 6 M2.5 11 Q12 23 21.5 11 M5.8 14.5 L3.2 17.5 M9.1 16.8 L7.7 20 M12 17.4 V21 M14.9 16.8 L16.3 20 M18.2 14.5 L20.8 17.5"/></svg>
@@ -190,7 +190,7 @@ $('cadastro').addEventListener('submit',async event=>{
     const nome=$('nome').value.trim(),telefone=digits($('telefone').value),email=$('email').value.trim(),senha=$('senha').value;
     if(nome.length<3||nome.length>120)return mensagem('Informe seu nome completo.','error');
     if(![10,11].includes(telefone.length))return mensagem('Informe um telefone válido com DDD.','error');
-    if(senha.length<8||!/[^\p{L}\p{N}\s]/u.test(senha))return mensagem('Use pelo menos 8 caracteres e um caractere especial.','error');
+    if(!/^[0-9]{6}$/.test(senha))return mensagem('Crie uma senha com exatamente 6 números.','error');
     if(senha!==$('confirmar').value)return mensagem('As senhas não coincidem.','error');
     ocupadoEstado(true);mensagem('Realizando cadastro...');
     try{
