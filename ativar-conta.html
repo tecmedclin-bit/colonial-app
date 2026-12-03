@@ -1,6 +1,7 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#061d40"><meta name="referrer" content="no-referrer"><title>Ativar conta • Colonial</title><link rel="stylesheet" href="css/portal.css"><style>.pwd-field{position:relative}.pwd-field input{padding-right:58px}.pwd-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:45px;height:44px;border:0;border-radius:9px;background:transparent;color:#355f87;display:flex;align-items:center;justify-content:center}.pwd-eye:hover{background:#e8f2fb}.pwd-eye .eye-off{display:none}.pwd-eye[aria-pressed="true"] .eye-on{display:none}.pwd-eye[aria-pressed="true"] .eye-off{display:block}.pwd-hint{margin:7px 0 0!important;font-size:12px!important;color:#476581!important}.pwd-checklist{margin-top:12px;border:1px solid #e4eaf1;background:#f8fafc;padding:12px 13px;border-radius:12px}.pwd-checklist-title{font-weight:750!important;font-size:12px!important;margin:0 0 8px!important;color:#344e69!important}.pwd-requirement{display:flex;gap:8px;align-items:center;margin:6px 0!important;font-size:12px!important;color:#6b7d8f!important;line-height:1.45!important;transition:color .12s ease}.pwd-check{display:inline-grid;place-items:center;flex:0 0 19px;height:19px;border-radius:50%;font-size:15px;color:#8897a5}.pwd-requirement.valid{color:#16764d!important;font-weight:750}.pwd-requirement.valid .pwd-check{background:#dff5e9;color:#127545;font-size:12px;font-weight:900}.pwd-confirm-list{background:transparent;border:0;padding:1px 0 0;margin-top:8px}.pwd-ready{margin:10px 0 0!important;border-radius:9px;background:#e5f8eb;color:#12633d!important;padding:11px;font-size:12px!important;font-weight:750!important}.pwd-ready[hidden]{display:none!important}
 /* A abertura é a mesma do index, exibida apenas quando o Supabase retorna um convite. */
 html.convite-abertura,html.convite-abertura body{overflow:hidden!important;background:#031022!important}html.convite-abertura .shell{visibility:hidden!important}#inviteOpening{position:fixed;inset:0;z-index:9999;background:#031022}#inviteOpening iframe{border:0;width:100%;height:100%;display:block}#inviteFallback{position:absolute;bottom:calc(16px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:90%;width:max-content;background:#fff;color:#071b39;border:0;border-radius:12px;padding:12px 18px;font:700 13px Arial,sans-serif;cursor:pointer;box-shadow:0 4px 20px #0008}#inviteFallback[hidden]{display:none!important}
+html,body{overscroll-behavior-y:none}
 </style>
 <script>
 // Capture a indicação antes que o cliente Supabase remova o fragmento da URL.
@@ -9,6 +10,18 @@ html.convite-abertura,html.convite-abertura body{overflow:hidden!important;backg
   const q=new URLSearchParams(location.search);
   const tipo=p.get('type')||q.get('type');
   const token=p.get('access_token');
+  // Capture o convite direto e remova a credencial da URL antes de carregar outros scripts.
+  if(q.has('token_hash')){
+    const hash=q.get('token_hash');
+    const valid=q.get('type')==='invite' && q.getAll('token_hash').length===1 && q.getAll('type').length===1 && /^[A-Za-z0-9_-]{20,256}$/.test(hash||'') && !p.has('error') && !q.has('error') && !p.has('access_token') && !q.has('code');
+    const clean=new URL(location.href);
+    clean.search='';clean.hash='';
+    let removed=false;
+    try{history.replaceState(null,'',clean.href);removed=true;}catch(_){}
+    window.colonialInviteOpening={expected:null,verified:false,direct:true,directReady:false,tokenHash:valid&&removed?hash:null};
+    document.documentElement.classList.add('convite-abertura');
+    return;
+  }
   if(tipo!=='invite'||!token||p.has('error')||q.has('error'))return;
   let expected=null;
   try{const part=token.split('.')[1];const base=part.replace(/-/g,'+').replace(/_/g,'/');expected=JSON.parse(atob(base.padEnd(Math.ceil(base.length/4)*4,'='))).sub||null;}catch(_){}
@@ -37,7 +50,7 @@ html.convite-abertura,html.convite-abertura body{overflow:hidden!important;backg
   const setEnabled=ok=>{state.verified=ok;fields.forEach(e=>e.disabled=!ok);};
   setEnabled(false);
   // Fail closed if an invite does not resolve to the expected account.
-  form.addEventListener('submit',e=>{if(!state.verified){e.preventDefault();e.stopImmediatePropagation();}},true);
+  form.addEventListener('submit',e=>{if(!state.verified&&!state.directReady){e.preventDefault();e.stopImmediatePropagation();}},true);
   shell.inert=true;
   const opening=document.createElement('div');opening.id='inviteOpening';
   const frame=document.createElement('iframe');frame.title='Abertura oficial do Colonial';frame.allow='autoplay';frame.referrerPolicy='no-referrer';
@@ -50,7 +63,16 @@ html.convite-abertura,html.convite-abertura body{overflow:hidden!important;backg
     status.textContent='Validando seu convite…';
     try{
       const sb=window.colonial?.client;
-      if(!sb||!state.expected)throw Error();
+      if(!sb)throw Error();
+      if(state.direct){
+        if(!state.tokenHash)throw Error();
+        // O token de uso único só é consumido ao salvar, não ao abrir o e-mail.
+        state.directReady=true;
+        fields.forEach(e=>e.disabled=false);
+        status.textContent='Crie sua senha para validar o convite e ativar sua conta.';
+        return;
+      }
+      if(!state.expected)throw Error();
       const {data:{session},error:sessionError}=await sb.auth.getSession();
       if(sessionError||session?.user?.id!==state.expected)throw Error();
       const {data:{user},error}=await sb.auth.getUser(session.access_token);
@@ -150,10 +172,25 @@ html.convite-abertura,html.convite-abertura body{overflow:hidden!important;backg
     saving=true;submit.disabled=true;submit.textContent='SALVANDO…';
     app.status('passwordStatus','Salvando sua senha…');
     try {
+      const invite=window.colonialInviteOpening;
+      if(invite?.direct&&!invite.verified){
+        if(!invite.directReady||!invite.tokenHash)throw Error('Convite inválido. Solicite um novo link de acesso.');
+        app.status('passwordStatus','Validando seu convite…');
+        const {data:verified,error:verificationError}=await sb.auth.verifyOtp({token_hash:invite.tokenHash,type:'invite'});
+        if(verificationError||!verified?.session?.user?.id||verified.user?.id!==verified.session.user.id){
+          throw Error('Não foi possível validar o convite. Se estiver expirado ou já utilizado, solicite um novo link de recuperação.');
+        }
+        invite.expected=verified.user.id;
+        invite.verified=true;
+        invite.tokenHash=null;
+      }
       const {data:{session},error:sessionError}=await sb.auth.getSession();
       if(sessionError||!session)throw Error('Abra o link de ativação ou recuperação enviado ao seu e-mail antes de definir a senha.');
-      const invite=window.colonialInviteOpening;
       if(invite&&(!invite.verified||invite.expected!==session.user.id))throw Error('Convite inválido. Solicite um novo link de acesso.');
+      const {data:{user:verifiedUser},error:userError}=await sb.auth.getUser(session.access_token);
+      if(userError||verifiedUser?.id!==session.user.id)throw Error('Sessão inválida. Solicite um novo link de acesso.');
+      const {data:{session:current},error:currentError}=await sb.auth.getSession();
+      if(currentError||current?.user?.id!==session.user.id)throw Error('Sessão alterada. Abra novamente o link de acesso.');
       const {data,error}=await sb.auth.updateUser({password});
       if(error||data?.user?.id!==session.user.id)throw Error('Não foi possível confirmar a alteração da senha. Confira o link ou tente novamente.');
       saved=true;form.reset();
