@@ -75,7 +75,7 @@ html.member-embedded .shell{margin:0 auto;box-shadow:none}
       <a class="btn full member-return" href="./?inicio=1&amp;v=20261128-6">Voltar ao menu</a>
       <div class="panel" id="selfiePanel" hidden><h2>Minha fotografia</h2><p>Toque na foto da carteirinha ou escolha uma opção abaixo. O aplicativo tentará remover o fundo e colocá-lo branco, preservando seu rosto. A foto ficará aguardando aprovação. Depois do envio, o botao desaparece. Para trocar uma fotografia aprovada, solicite autorizacao da administracao.</p>
         <div class="photo-actions"><button type="button" id="takeSelfie" class="btn">📷 TIRAR SELFIE</button><button type="button" id="choosePhoto" class="btn light">ESCOLHER FOTO</button></div>
-        <input type="file" id="selfieInput" accept="image/jpeg,image/png,image/webp" capture="user" hidden><input type="file" id="galleryInput" accept="image/jpeg,image/png,image/webp" hidden>
+        <input type="file" id="selfieInput" accept="image/*" capture="user" hidden><input type="file" id="galleryInput" accept="image/jpeg,image/png,image/webp" hidden>
         <p id="photoStatus" class="status" role="status"></p>
       </div>
       <p id="pendingPhotoText" class="note warning" hidden>Fotografia em análise: sua imagem já aparece como prévia, mas só será oficial após aprovação da administração.</p>
