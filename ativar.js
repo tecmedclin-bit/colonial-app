@@ -69,7 +69,10 @@
       const {data:{session},error:sessionError}=await withDeadline(sb.auth.getSession(), 'Não foi possível validar a sessão. Confira sua conexão.');
       if(sessionError||!session)throw Error('Abra o link de ativação ou recuperação enviado ao seu e-mail antes de definir a senha.');
       const invite=window.colonialInviteOpening;
-      if(invite&&(!invite.verified||invite.expected!==session.user.id))throw Error('Convite inválido. Solicite um novo link de acesso.');
+      if(invite&&(!invite.expected||invite.expected!==session.user.id))throw Error('Convite inválido. Solicite um novo link de acesso.');
+      const {data:verified,error:verifyError}=await withDeadline(sb.auth.getUser(session.access_token), 'A validação da conta demorou demais. Tente novamente.');
+      if(verifyError||verified?.user?.id!==session.user.id)throw Error('Não foi possível validar a conta. Solicite um novo link de acesso.');
+      if(invite)invite.verified=true;
       const {data,error}=await withDeadline(sb.auth.updateUser({password}), 'Não foi possível confirmar se a senha foi salva. Confira a conexão e tente novamente.');
       if(error)throw error;
       if(data?.user?.id!==session.user.id)throw Error('Não foi possível confirmar a alteração da senha.');
