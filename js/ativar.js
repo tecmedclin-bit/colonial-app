@@ -60,6 +60,11 @@
   }
   form.addEventListener('submit', async (e) => {
     e.preventDefault(); if (!app.requireConfig('passwordStatus') || saving || saved) return;
+
+if (!window.colonialInviteOpening?.expected) {
+    app.status('passwordStatus','Abra um convite válido do Colonial ou solicite a recuperação por e-mail.','error');
+    return;
+}
     const password=passwordInput.value, confirm=confirmInput.value;
     if (!validPassword.test(password)) { app.status('passwordStatus','A senha deve conter pelo menos 6 números, sem letras ou símbolos.','error');return; }
     if (password !== confirm) { app.status('passwordStatus','As duas senhas devem ser iguais.','error');return; }
