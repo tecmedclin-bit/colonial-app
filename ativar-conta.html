@@ -25,5 +25,125 @@ html.convite-abertura,html.convite-abertura body{overflow:hidden!important;backg
   <p class="pwd-ready" id="pwd-ready" role="status" hidden>✓ Requisitos atendidos. Você pode salvar a senha.</p>
 </div><button class="btn full" type="submit">SALVAR SENHA</button></form><p class="status" id="passwordStatus" role="status"></p></section>
 <section class="panel"><h2>Esqueceu sua senha?</h2><p>Informe o e-mail registrado no cadastro para receber um link de recuperação. Para sua segurança, o pedido não confirma se o e-mail existe.</p><form id="resetForm"><label class="label" for="resetEmail">E-mail cadastrado</label><input id="resetEmail" type="email" autocomplete="email" required><button class="btn full light" type="submit">ENVIAR LINK DE RECUPERAÇÃO</button></form><p class="status" id="resetStatus" role="status"></p></section></div><footer class="footer">Nunca compartilhe sua senha ou links de acesso.</footer></div>
+<script>
+(() => {
+    const p = new URLSearchParams(location.hash.slice(1));
+    const q = new URLSearchParams(location.search);
 
-<script src="config.js"></script><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script><script src="js/client.js"></script><script src="js/ativar.js?v=6"></script></body></html>
+    const android = /Android/i.test(navigator.userAgent);
+
+    const navegador =
+        location.hostname === 'tecmedclin-bit.github.io';
+
+    const convite =
+        (p.get('type') || q.get('type')) === 'invite' &&
+        p.get('access_token') &&
+        p.get('refresh_token') &&
+        !p.has('error') &&
+        !q.has('error');
+
+    let iniciado = false;
+
+    async function carregarOriginal() {
+        if (iniciado) return;
+        iniciado = true;
+
+        const arquivos = [
+            'config.js',
+            'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js',
+            'js/client.js',
+            'js/ativar.js?v=6'
+        ];
+
+        try {
+            for (const arquivo of arquivos) {
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = arquivo;
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.body.appendChild(script);
+                });
+            }
+        } catch (_) {
+            document.getElementById('passwordStatus').textContent =
+                'Falha na conexão. Reabra o convite original.';
+        }
+    }
+
+    if (!(android && navegador && convite)) {
+        carregarOriginal();
+        return;
+    }
+
+    const original = document.querySelector('.shell');
+    original.style.display = 'none';
+
+    const tela = document.createElement('div');
+
+    tela.style.cssText =
+        'max-width:420px;margin:40px auto;padding:28px;' +
+        'background:#092748;color:white;text-align:center;' +
+        'border-radius:18px;font-family:Arial,sans-serif;';
+
+    tela.innerHTML = `
+        <img src="assets/brasao-colonial.png"
+             alt="Colonial Esporte Clube"
+             style="width:95px">
+
+        <h2>COLONIAL ESPORTE CLUBE</h2>
+
+        <p>Bem-vindo ao aplicativo oficial.</p>
+
+        <p>Abra o aplicativo para criar sua senha de acesso.</p>
+
+        <button id="abrirColonial"
+            style="width:100%;padding:16px;border:0;
+            border-radius:9px;background:white;
+            color:#092748;font-weight:bold;cursor:pointer;">
+            CRIAR SENHA NO APLICATIVO
+        </button>
+
+        <button id="continuarWeb"
+            style="margin-top:20px;background:transparent;
+            border:0;color:white;cursor:pointer;">
+            Continuar pelo navegador
+        </button>
+    `;
+
+    document.body.appendChild(tela);
+
+    document.getElementById('abrirColonial').onclick = () => {
+        const dados = new URLSearchParams();
+
+        for (const campo of [
+            'access_token',
+            'refresh_token',
+            'expires_in',
+            'expires_at',
+            'token_type'
+        ]) {
+            if (p.has(campo)) {
+                dados.set(campo, p.get(campo));
+            }
+        }
+
+        dados.set('type', 'invite');
+
+        location.href =
+            'intent://tecmedclin-bit.github.io' +
+            '/colonial-app/ativar-conta.html#' +
+            dados.toString() +
+            '#Intent;scheme=https;' +
+            'package=br.com.colonialesporteclube.app;end';
+    };
+
+    document.getElementById('continuarWeb').onclick = () => {
+        tela.remove();
+        original.style.display = '';
+        carregarOriginal();
+    };
+})();
+</script>
+</body>
+</html>
